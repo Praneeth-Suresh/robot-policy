@@ -1,0 +1,163 @@
+{
+  "action_schema": {
+    "convention": "absolute",
+    "fields": {
+      "gripper": {
+        "dtype": "float64",
+        "frame": "gripper_command",
+        "shape": [],
+        "units": "command in [-1, 1]"
+      },
+      "target_pos": {
+        "dtype": "float64",
+        "frame": "robosuite_world",
+        "shape": [
+          3
+        ],
+        "units": "m"
+      },
+      "target_rot": {
+        "dtype": "float64",
+        "frame": "robosuite_world",
+        "shape": [
+          3
+        ],
+        "units": "rad (axis-angle vector)"
+      }
+    }
+  },
+  "condition": "can",
+  "episode_id": "can__seed1",
+  "fields_present": [
+    "action_executed",
+    "reward",
+    "info",
+    "reset_state_fingerprint",
+    "geometry"
+  ],
+  "geometry": {
+    "obstacles": [
+      {
+        "frame": "robosuite_world",
+        "id": "obstacle_0",
+        "kind": "virtual_point",
+        "position": [
+          0.00511,
+          -0.12368,
+          0.97368
+        ],
+        "radius": 0.0,
+        "source": "inference_ccg.py:366-401 / inference_steg.py:468-497: a point taken from the unguided rollout of the same seed plus a uniform x-y offset of at most 0.02 m; the runners call it a collision when the end effector comes within 0.02 m of this point",
+        "units": "m"
+      }
+    ]
+  },
+  "kind": "rollout",
+  "observation_schema": {
+    "fields": {
+      "eef_pos": {
+        "dtype": "float64",
+        "frame": "robosuite_world",
+        "shape": [
+          3
+        ],
+        "units": "m"
+      },
+      "eef_quat": {
+        "dtype": "float64",
+        "frame": "robosuite_world",
+        "shape": [
+          4
+        ],
+        "units": "unit quaternion (x, y, z, w)"
+      },
+      "gripper_qpos_left": {
+        "dtype": "float64",
+        "frame": "gripper_finger_joint",
+        "shape": [],
+        "units": "m"
+      },
+      "gripper_qpos_right": {
+        "dtype": "float64",
+        "frame": "gripper_finger_joint",
+        "shape": [],
+        "units": "m"
+      },
+      "object_pos": {
+        "dtype": "float64",
+        "frame": "robosuite_world",
+        "shape": [
+          3
+        ],
+        "units": "m"
+      },
+      "object_quat": {
+        "dtype": "float64",
+        "frame": "robosuite_world",
+        "shape": [
+          4
+        ],
+        "units": "unit quaternion (x, y, z, w)"
+      },
+      "object_to_eef_pos": {
+        "dtype": "float64",
+        "frame": "robosuite_object_relative_to_eef",
+        "shape": [
+          3
+        ],
+        "units": "m"
+      }
+    }
+  },
+  "outcome": {
+    "length": 20,
+    "native": {
+      "first_success_step": 17,
+      "guided_collision": false,
+      "max_reward": 1.0,
+      "obstacle_pos": [
+        0.00511,
+        -0.12368,
+        0.97368
+      ],
+      "simulator_success_steps": 3,
+      "unguided_max_reward": 1.0
+    },
+    "native_success": true,
+    "reason": "task_success",
+    "terminated": false,
+    "truncated": false
+  },
+  "policy": {
+    "checkpoint_id": "Robomimic/checkpoint/can_state_1200_ep_si_abs.ckpt,Robomimic/checkpoint/lift_state_1200_ep_si_abs.ckpt,Robomimic/checkpoint/square_state_1200_ep_si_abs.ckpt",
+    "checkpoint_sha256": "416a70319270ffc7ab36e1c834be91632a3fe8e18893816124c3de3abf919fb6",
+    "name": "robomimic/steg"
+  },
+  "provenance": {
+    "command": "packs/robomimic/tools/build_fixtures.py",
+    "created_at": "2026-01-01T00:00:00Z",
+    "git_commit": "fixture",
+    "tool_version": "fixture"
+  },
+  "reset_state_fingerprint": "d204cac4f1e9af0b3b5f8b0ac6203d1f746a276ed31c4b8c00524f3a8fe6275a",
+  "resolved_config": {
+    "path": "resolved_config.json",
+    "sha256": "05b2f58cfc2b00ebf65dfae46a8b572e26af9faeeaeb400e5e46a7da89ad4d27"
+  },
+  "schema_version": "0.1",
+  "seed": 1,
+  "simulator": {
+    "name": "robosuite",
+    "version": "1.5.2"
+  },
+  "source_episode_id": "can__seed1",
+  "split": null,
+  "split_source": "none",
+  "synthetic": true,
+  "task": "robomimic",
+  "timebase": {
+    "dt": 0.05,
+    "mode": "fixed_dt",
+    "unit": "s"
+  }
+}

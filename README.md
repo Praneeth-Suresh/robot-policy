@@ -9,7 +9,7 @@
 
 **Validate robot data. Compare policies. Replay regressions.**
 
-Policy Trace Lab is an open-source workbench that checks demonstration data, compares two robot policies under identical simulation conditions against a release rule you declare in advance, and opens the first regression at the timestep that caused it. It works on Push-T today. A new simulator is added by installing a task pack, with no change to its core (Robomimic is next).
+Policy Trace Lab is an open-source workbench that checks demonstration data, compares two robot policies under identical simulation conditions against a release rule you declare in advance, and opens the first regression at the timestep that caused it. It works on Push-T today. A new simulator is added by installing a task pack, with no change to its core. Robomimic is the first pack added that way.
 
 [Quickstart](#quickstart) · [See it work](#see-it-work-a-real-push-t-run) · [Which command do I run?](#which-command-do-i-run) · [Command reference](#command-reference) · [Guided workflows](#guided-workflows) · [Reference policies](#play-with-the-reference-policies) · [Plug in a simulator](#plug-in-a-simulator) · [Configuration](#configuration-reference) · [Exit codes](#exit-codes) · [Troubleshooting](#troubleshooting)
 
@@ -437,7 +437,7 @@ gsp lab tasks list
 
 ```text
 NAME   DISTRIBUTION                   CONTRACT  STATUS  POLICIES  CONDITIONS
-pusht  guided-streaming-policy 0.1.0  1         ready   5         static, dynamic
+pusht  guided-streaming-policy 0.2.0  1         ready   5         static, dynamic
 ```
 
 - **Exit codes:** 0 listed; 3 usage error.
@@ -606,7 +606,7 @@ gsp lab demo --task rail --out out/rail-demo
 
 ```text
 NAME   DISTRIBUTION                   CONTRACT  STATUS  POLICIES  CONDITIONS
-pusht  guided-streaming-policy 0.1.0  1         ready   5         static, dynamic
+pusht  guided-streaming-policy 0.2.0  1         ready   5         static, dynamic
 rail   gsp-lab-rail 0.1.0             1         ready   3         nominal, close_wall
 ```
 
@@ -622,6 +622,106 @@ gsp lab report out/compare/compare.json --gate out/gate/gate.json --out out/repo
 ```
 
 To make it your own, replace the simulator and the run hook, keep `probe()` and `policies()` free of heavy imports, regenerate the fixtures with `python tools/build_fixtures.py`, and rerun `gsp lab tasks check`. The contract, the ten fixture cases, the two ways to ship a pack (a separate package, or built in for maintainers) and the risks for the Robomimic pack are in [adding a simulator](docs/lab/adding-a-task.md).
+
+### Install the Robomimic pack
+
+Robomimic is a separate distribution in this repository, `packs/robomimic`. The default install of the lab gains no dependency from it. From the repository root:
+
+```bash
+pip install .                                  # the lab
+pip install ./packs/robomimic                  # the pack, without the simulator
+gsp lab tasks list                             # robomimic: ready, 3 policies, 3 conditions
+gsp lab tasks check robomimic                  # the conformance suite; simulator-only checks are skipped, with the reason
+gsp lab demo --task robomimic --out out/robomimic-demo   # offline, synthetic fixtures; exits 1 by design
+```
+
+Without the extra, `gsp lab policies --task robomimic` lists all three policies as `unavailable` and names what is missing. To run the simulator, install the pack's `robomimic` extra (`h5py` and the lab's `robomimic` extra) into the Robomimic environment of [Setup and assets](#setup-and-assets), and tell the pack where the source checkout is. Do not use `uv sync` for this: it would remove the pack.
+
+```bash
+uv pip install --python .venv-robomimic/bin/python --no-deps -e ./packs/robomimic
+export GSP_LAB_CHECKOUT="$PWD"                 # not needed when the lab itself is installed with -e
+.venv-robomimic/bin/gsp lab policies --task robomimic
+```
+
+The pack needs the source checkout for the research code in `Robomimic/`, the datasets and the checkpoints, as Push-T does. `GSP_LAB_CHECKOUT` names the repository root and overrides the location of the installed lab.
+
+### A real Robomimic run
+
+This is a real run on a CPU with Robosuite 1.5.2 and OSMesa, not a fixture. It compares `robomimic/si` with `sigma_infer` 0.0 against the same policy with `sigma_infer` 0.05 on `can`, seeds 0 to 2, with the checked-in `packs/robomimic/configs/comparison_si_noise.json` and `gate_native.json`. The choice was recorded in [decisions](docs/lab/decisions.md) before the run.
+
+**What it shows, and what it does not.** The recording, pairing, gate and report work against the real simulator: all three pairs are `completed` with equal reset fingerprints. It does not show policy quality. Neither variant reaches the task goal on this machine (native success 0.0 against 0.0), because the runner's own control-mode replay fails on modern MuJoCo (`max_r(True)=0.0 | max_r(False)=0.0`, the known risk in [Setup and assets](#setup-and-assets)). The unmodified `Robomimic/run_trial.py` also gives maximum reward 0.0 for SI on `can` and `square`, and the unguided passes of `robomimic/steg` for `can` seeds 1 to 12 all failed, so no CCG or STEG pair could be run. The gate passes on equal zero rates and says nothing about which policy is better. Full record: [Robomimic task pack](docs/lab/robomimic.md#5-real-run).
+
+**1. List the policies and check the data.**
+
+![Output of gsp lab policies --task robomimic: three registered policies, all runnable](docs/img/robomimic-1-policies.png)
+
+*Run `robomimic_si_noise_v1`, seeds 0 to 2, commit `f708058`. Verified in simulation.*
+
+```text
+$ gsp lab policies --task robomimic
+NAME             STATUS        PIN                                  PAPER
+robomimic/ccg    runnable      ckpt d8c0561646cc cfg 46e87b41d112   Streaming Flow Policy (Jiang, Ancha et al., CoRL 2025, arXiv:2505.21851); Stochastic interpolants (Albergo, Boffi, Vanden-Eijnden, arXiv:2303.08797); CCG: repo-specific method
+robomimic/si     runnable      ckpt d8c0561646cc cfg 03eebe255703   Streaming Flow Policy (Jiang, Ancha et al., CoRL 2025, arXiv:2505.21851); Stochastic interpolants (Albergo, Boffi, Vanden-Eijnden, arXiv:2303.08797)
+robomimic/steg   runnable      ckpt d8c0561646cc cfg 91a347950720   Streaming Flow Policy (Jiang, Ancha et al., CoRL 2025, arXiv:2505.21851); Stochastic interpolants (Albergo, Boffi, Vanden-Eijnden, arXiv:2303.08797); STEG: repo-specific method
+```
+
+![Doctor summaries for the native Can data and both recorded runs, all clean](docs/img/robomimic-2-doctor.png)
+
+*Run `robomimic_si_noise_v1`, seeds 0 to 2, commit `f708058`. Verified in simulation.*
+
+**2. Run both variants.**
+
+![Run summaries for the baseline and candidate, three trials each](docs/img/robomimic-3-run.png)
+
+*Run `robomimic_si_noise_v1`, seeds 0 to 2, commit `f708058`. Verified in simulation.*
+
+```text
+$ gsp lab run --comparison packs/robomimic/configs/comparison_si_noise.json --variant baseline --out out/robomimic-real/runs/baseline
+can seed=0 native_success=False steps=400 seconds=28.009 reason=max_steps
+can seed=1 native_success=False steps=400 seconds=31.908 reason=max_steps
+can seed=2 native_success=False steps=400 seconds=33.192 reason=max_steps
+run: out/robomimic-real/runs/baseline (3 trials)
+
+$ gsp lab run --comparison packs/robomimic/configs/comparison_si_noise.json --variant candidate --out out/robomimic-real/runs/candidate
+can seed=0 native_success=False steps=400 seconds=29.784 reason=max_steps
+can seed=1 native_success=False steps=400 seconds=33.773 reason=max_steps
+can seed=2 native_success=False steps=400 seconds=31.814 reason=max_steps
+run: out/robomimic-real/runs/candidate (3 trials)
+```
+
+**3. Compare and gate.**
+
+![gsp lab compare and gate: three of three pairs completed, native success 0.0 against 0.0, PASS](docs/img/robomimic-4-compare-gate.png)
+
+*Run `robomimic_si_noise_v1`, seeds 0 to 2, commit `f708058`. Verified in simulation.*
+
+```text
+$ gsp lab compare out/robomimic-real/runs/baseline out/robomimic-real/runs/candidate --comparison packs/robomimic/configs/comparison_si_noise.json --out out/robomimic-real/compare
+Policy Trace Lab comparison: robomimic_si_noise_v1 (79f507f7fc32)
+coverage: expected=3, completed=3, incompatible=0, missing=0, extra_episodes=0
+native success: baseline=0.0 candidate=0.0 delta=0.0 (n=3)
+valid: true
+compare.json: out/robomimic-real/compare/compare.json
+
+$ gsp lab gate out/robomimic-real/compare/compare.json --gate packs/robomimic/configs/gate_native.json --out out/robomimic-real/gate
+Policy Trace Lab gate: PASS (exit 0)
+PASS success_not_worse: candidate=0.00 baseline=0.00 delta=0.00 threshold=-0.10 fraction of completed pairs
+gate config: robomimic_native_v1 3a0257b3e2ad
+gate.json: out/robomimic-real/gate/gate.json
+exit code: 0
+```
+
+**4. Open the report and replay.** The coverage panel shows 3 of 3 pairs and the verdict `PASS (exit 0)`.
+
+![Report overview for the real Robomimic run: PASS, coverage 3 of 3, results table, no regressions](docs/img/robomimic-5-report.png)
+
+*Run `robomimic_si_noise_v1`, seeds 0 to 2, commit `f708058`. Verified in simulation.*
+
+The replay has signal plots only. No Robomimic field is 2-D, so the two scene panels are empty by design (see [limitations](docs/lab/robomimic.md#4-limitations)).
+
+![Replay at can seed 0, step 200: empty scene panels, action step size and reward plots](docs/img/robomimic-6-replay.png)
+
+*Run `robomimic_si_noise_v1`, seeds 0 to 2, commit `f708058`. Verified in simulation.*
 
 ## Configuration reference
 
@@ -739,7 +839,7 @@ Verdict order: invalid input or coverage beyond the limits gives exit 2; a requi
 | Task | In the lab | How it ships | Notes |
 | --- | --- | --- | --- |
 | Push-T | Supported: demonstration reader, run hook, five reference policies, fixtures | Built in | Conditions: `static` runs through the lab; `dynamic` is declared and runs through the research scripts only. |
-| Robomimic (`can`, `square`, `lift`) | Not yet | Not yet | Available through the existing research commands (`gsp run mimic-*`). It comes to the lab as a task pack through [adding a simulator](docs/lab/adding-a-task.md). |
+| Robomimic (`can`, `square`, `lift`) | Supported (pipeline verified in simulation on `can`; the policies reach no task success on this machine, see [A real Robomimic run](#a-real-robomimic-run)): demonstration reader, run hook, three reference policies (`robomimic/si`, `robomimic/ccg`, `robomimic/steg`), fixtures. `lift` is declared, but no Lift checkpoint is published | Plugin (`packs/robomimic`) | Install it as shown in [Install the Robomimic pack](#install-the-robomimic-pack). Details, gate configuration and limits: [Robomimic task pack](docs/lab/robomimic.md). |
 | Your simulator | Through `gsp lab tasks new` | Plugin | A pip-installable pack registered under the `gsp_lab.tasks` entry point. See [Plug in a simulator](#plug-in-a-simulator). |
 
 ## Documentation
@@ -753,6 +853,7 @@ Verdict order: invalid input or coverage beyond the limits gives exit 2; a requi
 | [Baseline](docs/lab/baseline.md) | What the Push-T code really exposes, with source references |
 | [Real run](docs/lab/real-run.md) | The validation runs of the reference policies |
 | [Decisions](docs/lab/decisions.md) | Assumptions, alternatives, brand rationale, removal manifest |
+| [Robomimic task pack](docs/lab/robomimic.md) | What the Robomimic scripts really do, with source references; the pack's decisions, gate configuration and limitations |
 | [Adding a simulator](docs/lab/adding-a-task.md) | The task-pack contract, the two ways to ship a pack, the steps and exit checks, and the Robomimic risks |
 | [Brand guide](docs/brand/BRAND.md) | Name, logo, colour and type rules |
 

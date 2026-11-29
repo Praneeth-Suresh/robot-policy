@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gsp-lab-robomimic"
+version = "0.2.0"
+description = "Policy Trace Lab task pack: Robomimic Can, Square and Lift with the SI, CCG and STEG reference policies."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = ["guided-streaming-policy>=0.2"]
+
+[project.optional-dependencies]
+# Everything the run hook and the demonstration reader import. The simulator stack is the
+# `robomimic` extra of the lab distribution, so the pins live in one place.
+robomimic = [
+  "h5py==3.15.1",
+  "guided-streaming-policy[robomimic]",
+]
+
+[project.entry-points."gsp_lab.tasks"]
+robomimic = "gsp_lab_robomimic.adapter:RobomimicTask"
+
+[tool.setuptools.packages.find]
+include = ["gsp_lab_robomimic*"]
+
+[tool.setuptools.package-data]
+gsp_lab_robomimic = ["pins.json", "fixtures/**/*.json", "fixtures/**/*.jsonl"]

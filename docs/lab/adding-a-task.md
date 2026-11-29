@@ -4,6 +4,10 @@ A **task pack** is one simulator, its task definition, its named conditions and 
 
 This page uses "simulator" in headings and "task pack" in the body. It is not about `gsp list-tasks` or `gsp run <script>`: those drive the legacy research scripts.
 
+## Compatibility promise
+
+Contract version 1 (`CONTRACT_VERSION` in `tasks/base.py`) does not change within the 0.2.x releases. A pack that declares `contract_version = 1` and passes `gsp lab tasks check` on 0.2.0 keeps working on every 0.2.x. Any change to the contract (a member, a field, the meaning of one) bumps the integer and the minor version of the lab together: contract version 2 ships as 0.3.0, and the lab then refuses a pack that declares 1, naming both numbers. The pack's own version follows the lab's minor version it was checked against.
+
 ## Two routes
 
 | Route | Use it when | How it ships |
@@ -143,17 +147,17 @@ class MyPackTests(testing.TaskContractTests):
 | `reset_fingerprint` | same-seed trials give the same fingerprint; skipped, with the reason, when no policy can run |
 | `offline_demo` | `gsp lab demo --task <name>` exits with `demo_exit` |
 
-## Risks for the Robomimic release
+## Robomimic: the first pack added this way
 
-The repository's README records issues the first Robomimic release will hit. Do not try to fix them as part of adding the pack; plan around them.
+[Robomimic](robomimic.md) is a separate distribution in `packs/robomimic/`, written by following the steps above, with no edit to `guided_streaming_policy/lab/`. It is the worked example of Route A inside this repository. The risks below were the plan; the page says what each one became.
 
-| Risk | Source |
-| --- | --- |
-| Lift policy and critic checkpoints are not published, so `lift` policies are registered as unavailable with that reason | README, "Setup and assets" |
-| The Can demonstration replay may fail to reach success on modern MuJoCo | README, "Setup and assets" |
-| The runners need the absolute-action PH data, not the ordinary relative-action files | README, "Setup and assets" |
-| The lockfile pins `huggingface-hub==1.33.0`, which conflicts with the Robomimic runner's Diffusers import; the README documents an environment-only workaround | README, "Setup and assets" |
-| The Robomimic runner needs its own environment (`.venv-robomimic`) and OSMesa for headless rendering, so the lab's CPU-only offline job cannot run it | README, "Setup and assets" |
-| The report's top-down panels draw only 2-D position fields; a task without them still gets the signal plots (the toy-task test covers this), but a manipulation scene needs its own view | `lab/assets/report.js`, `tests/lab/test_toy_task_contract.py` |
+| Risk | Source | What the pack does |
+| --- | --- | --- |
+| Lift policy and critic checkpoints are not published, so `lift` policies are registered as unavailable with that reason | README, "Setup and assets" | `lift` is declared and refused by `gsp lab run` with the missing file named |
+| The Can demonstration replay may fail to reach success on modern MuJoCo | README, "Setup and assets" | The pack does not replay demonstrations |
+| The runners need the absolute-action PH data, not the ordinary relative-action files | README, "Setup and assets" | The reader refuses delta data, with the runners' own test |
+| The lockfile pins `huggingface-hub==1.33.0`, which conflicts with the Robomimic runner's Diffusers import; the README documents an environment-only workaround | README, "Setup and assets" | Unchanged; the workaround applies |
+| The Robomimic runner needs its own environment (`.venv-robomimic`) and OSMesa for headless rendering, so the lab's CPU-only offline job cannot run it | README, "Setup and assets" | The pack installs and checks offline without the extra; CI runs those checks |
+| The report's top-down panels draw only 2-D position fields | `lab/assets/report.js`, `tests/lab/test_toy_task_contract.py` | No recorded field is 2-D; a test shows the plots are drawn and the scene is empty |
 
-The Robomimic methods `si`, `ccg` and `steg` become that pack's reference policies when it is added. Robomimic is not part of this release: the scaffolded rail pack is the proof that a simulator needs no change to the core.
+Two things the plan did not foresee, both solved inside the pack: Robosuite 1.5.2 ignores the global seed that the runners set, so the hook seeds the simulator's own generator, and the environment never ends an episode on success, which changes what `truncated` can mean. The contract limits found on the way (one observation schema per pack, availability per policy and not per condition) are in [decisions](decisions.md).

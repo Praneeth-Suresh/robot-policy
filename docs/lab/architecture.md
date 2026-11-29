@@ -39,6 +39,7 @@ The simulator and the native demonstration data stay untouched. Adapters convert
 | `tasks/base.py` | The task-adapter contract (a `Protocol` and frozen dataclasses). |
 | `tasks/registry.py` | Discovers task packs through the `gsp_lab.tasks` entry-point group and loads one at a time. It keeps no list of tasks. |
 | `tasks/pusht/` | The Push-T adapter: policies, pins, demonstration reader, run hook. |
+| `packs/robomimic/` (outside the package) | The Robomimic task pack, a separate distribution that registers itself under `gsp_lab.tasks`. It imports `schema`, `adapters`, `tasks.base` and nothing else from the lab, and the lab never imports it. See [Robomimic task pack](robomimic.md). |
 
 ## Dependency rules
 
@@ -73,7 +74,7 @@ These amend the build prompt's table in two places: every core module may import
 
 ## Quality gates and their scope
 
-`ruff`, `mypy` (strict) and `vulture` run on `guided_streaming_policy/lab` and `tests/lab` only. They are strict there and CI fails on any finding. Research code (`guided_streaming_policy/core`, `Push-T/`, `Robomimic/`, the legacy CLI modules) and the legacy tests in `tests/` are checked only by `python -m compileall` and their own unit tests. Running `ruff` on the whole repository reports roughly 2,250 findings, nearly all in that legacy code; they are not part of this change and are not gated. A new lab module, or code moved into the lab, falls under the strict gates the moment it lands in those two directories.
+`ruff`, `mypy` (strict) and `vulture` run on `guided_streaming_policy/lab` and `tests/lab`, and on `packs/robomimic` (`mypy` and `vulture` on its package). They are strict there and CI fails on any finding. Research code (`guided_streaming_policy/core`, `Push-T/`, `Robomimic/`, the legacy CLI modules) and the legacy tests in `tests/` are checked only by `python -m compileall` and their own unit tests. Running `ruff` on the whole repository reports roughly 2,250 findings, nearly all in that legacy code; they are not part of this change and are not gated. A new lab module, or code moved into the lab, falls under the strict gates the moment it lands in those two directories.
 
 ## How a run is recorded
 

@@ -1,0 +1,12 @@
+{
+  "schema_version": "0.1",
+  "name": "robomimic_native_v1",
+  "min_completed_pairs": 3,
+  "max_missing_pairs": 0,
+  "max_incompatible_pairs": 0,
+  "rules": [
+    {"id": "success_not_worse", "metric": "native_success_rate",
+     "compare": "candidate_minus_baseline", "units": "fraction of completed pairs",
+     "threshold": -0.1, "required": true}
+  ]
+}

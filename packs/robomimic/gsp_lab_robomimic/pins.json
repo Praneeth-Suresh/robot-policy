@@ -1,0 +1,40 @@
+{
+  "schema_version": "0.1",
+  "tasks": {
+    "robomimic": {
+      "policies": {
+        "robomimic/ccg": {
+          "checkpoints": {
+            "Robomimic/checkpoint/Robust_critic_can_latest_checkpoint.pth": "db3db36ab6b2a11e7599f5071cd39e40dc76c788bba640902559414e75340b27",
+            "Robomimic/checkpoint/Robust_critic_lift_latest_checkpoint.pth": null,
+            "Robomimic/checkpoint/Robust_critic_square_latest_checkpoint.pth": "2734ee702c78a4748cb70963ea400b297dc460a3368c71bfe95bb893f7715af4",
+            "Robomimic/checkpoint/can_state_1200_ep_si_abs.ckpt": "d8c0561646cc8428f61afe47bd1d3fd4df5cb5667fc17d08c6a0da8209041517",
+            "Robomimic/checkpoint/lift_state_1200_ep_si_abs.ckpt": null,
+            "Robomimic/checkpoint/square_state_1200_ep_si_abs.ckpt": "341423db6aafc0f14bd5541a1567fab1727a7d2d7a181cf2a13e5cd8a1c80e5b"
+          },
+          "config_sha256": "46e87b41d112b6b6940a21c3050962963961242d99533d82389e890ad2ff294c"
+        },
+        "robomimic/si": {
+          "checkpoints": {
+            "Robomimic/checkpoint/can_state_1200_ep_si_abs.ckpt": "d8c0561646cc8428f61afe47bd1d3fd4df5cb5667fc17d08c6a0da8209041517",
+            "Robomimic/checkpoint/lift_state_1200_ep_si_abs.ckpt": null,
+            "Robomimic/checkpoint/square_state_1200_ep_si_abs.ckpt": "341423db6aafc0f14bd5541a1567fab1727a7d2d7a181cf2a13e5cd8a1c80e5b"
+          },
+          "config_sha256": "03eebe255703e156730a4faac2f4bd010319d90ce0ea7fe013d28deff8bcb692"
+        },
+        "robomimic/steg": {
+          "checkpoints": {
+            "Robomimic/checkpoint/can_state_1200_ep_si_abs.ckpt": "d8c0561646cc8428f61afe47bd1d3fd4df5cb5667fc17d08c6a0da8209041517",
+            "Robomimic/checkpoint/lift_state_1200_ep_si_abs.ckpt": null,
+            "Robomimic/checkpoint/square_state_1200_ep_si_abs.ckpt": "341423db6aafc0f14bd5541a1567fab1727a7d2d7a181cf2a13e5cd8a1c80e5b"
+          },
+          "config_sha256": "91a34795072023bb89af824e864c1eb0d595fb30a56a6cfbede08d333ea62cee"
+        }
+      },
+      "simulator": {
+        "name": "robosuite",
+        "version": "1.5.2"
+      }
+    }
+  }
+}

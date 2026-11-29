@@ -1,0 +1,48 @@
+{
+  "comparison": {
+    "name": "missing_pairs",
+    "sha256": "3d2ed1382c30c736e37ee6a2d2de03cb73884b54d2dd205aacea8d0364fb1c54"
+  },
+  "episodes": [
+    {
+      "condition": "can",
+      "episode_id": "can__seed0",
+      "seed": 0
+    },
+    {
+      "condition": "can",
+      "episode_id": "can__seed1",
+      "seed": 1
+    },
+    {
+      "condition": "can",
+      "episode_id": "can__seed2",
+      "seed": 2
+    },
+    {
+      "condition": "can",
+      "episode_id": "can__seed3",
+      "seed": 3
+    }
+  ],
+  "policy": {
+    "checkpoint_id": "Robomimic/checkpoint/can_state_1200_ep_si_abs.ckpt,Robomimic/checkpoint/lift_state_1200_ep_si_abs.ckpt,Robomimic/checkpoint/square_state_1200_ep_si_abs.ckpt",
+    "checkpoint_sha256": "416a70319270ffc7ab36e1c834be91632a3fe8e18893816124c3de3abf919fb6",
+    "name": "robomimic/steg"
+  },
+  "provenance": {
+    "command": "packs/robomimic/tools/build_fixtures.py",
+    "created_at": "2026-01-01T00:00:00Z",
+    "git_commit": "fixture",
+    "tool_version": "fixture"
+  },
+  "run_id": "missing_pairs__baseline",
+  "schema_version": "0.1",
+  "simulator": {
+    "name": "robosuite",
+    "version": "1.5.2"
+  },
+  "synthetic": true,
+  "task": "robomimic",
+  "variant": "baseline"
+}

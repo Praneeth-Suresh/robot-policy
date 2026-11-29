@@ -89,3 +89,13 @@ GSP_LAB_REAL_RUN=1 python -m unittest tests.lab.test_pusht_runner   # opt-in: ru
 ```
 
 CI (`.github/workflows/lab.yml`) runs everything except the opt-in real trial, then `gsp lab demo` with an assertion on its exit code and on the gate and report fields.
+
+## Robomimic pack
+
+| Artifact | How | Drift check |
+| --- | --- | --- |
+| `packs/robomimic/gsp_lab_robomimic/fixtures/` (synthetic, packaged) | `python packs/robomimic/tools/build_fixtures.py` | `packs/robomimic/tests/test_offline.py` and `gsp lab tasks check robomimic` |
+| `packs/robomimic/gsp_lab_robomimic/pins.json` | `GSP_LAB_CHECKOUT=$PWD .venv-robomimic/bin/python packs/robomimic/tools/build_fixtures.py --pins` (needs the checkpoints and the `robomimic` extra) | `policy_pins` in `gsp lab tasks check robomimic` |
+| Pack tests | `cd packs/robomimic && python -m unittest discover -s tests` (also run by `python -m unittest discover -s tests`) | CI job `robomimic-pack` |
+
+Simulator versions: Robosuite 1.5.2, MuJoCo 3.4.0, Robomimic commit `d309eae` (`pyproject.toml`, extra `robomimic`). The recording hook seeds the simulator's own generator from the cell's seed, so two runs of one cell give one reset fingerprint (`tasks check` verifies it on a machine with the simulator).

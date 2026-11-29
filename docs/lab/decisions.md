@@ -71,6 +71,61 @@ Design skill: `frontend-design` from <https://github.com/anthropics/skills> (Apa
 | Reproducibility pages | Not merged: one is the research preservation policy, the other the lab's pins and regeneration commands. They link to each other | Merging: they answer different questions. |
 | Not done | No simulator other than Push-T and the sample rail pack. Robomimic stays a later pack | |
 
+## Recorded afterwards (v3 follow-up)
+
+Two facts the v3 pull request (merge `52db2dd`) left unrecorded.
+
+| Item | Value | How it was measured |
+| --- | --- | --- |
+| Built wheel of `guided-streaming-policy` 0.1.0 at `52db2dd` | `guided_streaming_policy-0.1.0-py3-none-any.whl`, 270,704 bytes (264.4 KiB) | `uv build --wheel` in a clean `git worktree` of `52db2dd` |
+
+Files that the v3 pull request removed, from `git show --stat 07755ca` (`chore: remove approved files and scratch page`):
+
+| Path | Removed size |
+| --- | --- |
+| `curriculum.md` | 493 lines |
+| `p.html` | 1 line |
+| `Robomimic/si_can_results/streaming_si_ode.gif` | 17,077,734 bytes |
+| `Robomimic/si_can_results/streaming_si_sde.gif` | 17,378,841 bytes |
+
+The same commit also edited `.beryl/agent/project-brief.md` (one line) and this file. All four removals stay in Git history at `6a0b8ad`.
+
+## Robomimic pack (first simulator added through the plugin path)
+
+The pack lives in `packs/robomimic/` and no module of the lab core changed for it. The full inspection, gate and limitations are in [Robomimic task pack](robomimic.md). These are the decisions that touch the plugin contract or the repository layout.
+
+| Topic | Decision | Alternatives considered |
+| --- | --- | --- |
+| Core changes | None. Every point below was solved inside the pack | Editing the core: the goal of this release is to prove that it is not needed |
+| Tests | The pack's tests live in `packs/robomimic/tests` and run on their own (`cd packs/robomimic && python -m unittest discover -s tests`). `tests/test_robomimic_pack.py` loads them into `python -m unittest discover -s tests` with the `load_tests` protocol | Putting them under `tests/lab`: they would travel with the lab, not with the pack |
+| Quality gates | `ruff` runs on `packs/robomimic`; `mypy` and `vulture` run on `packs/robomimic/gsp_lab_robomimic` (root `pyproject.toml`). `h5py` has no stubs, so it is an `ignore_missing_imports` override. A pack test enforces the 400-line, 50-line, `__all__`, typed-API and no-heavy-import rules | A separate configuration in the pack: two places to keep equal |
+| Dependencies | The default install gains none. The pack's `robomimic` extra is `h5py` plus the lab's own `robomimic` extra, so the simulator pins stay in one place | Copying the pins: they would drift |
+| Checkout | `GSP_LAB_CHECKOUT`, then the location of the installed lab (the Push-T way, which works for an editable install only). The Push-T adapter has no documented override | A hard-coded path |
+| Observation schema | One fixed schema per pack, because `observation_schema()` takes no condition and the exporter writes it into every manifest. `object` differs between Lift (10) and Can and Square (14), so the common parts are recorded and `object_to_eef_quat` is dropped | Per-condition schemas: they need a contract change (`observation_schema(condition)`), which would bump the contract version |
+| Availability per condition | Policy status is per policy and the exporter accepts only `runnable`. The pack makes a condition without its checkpoint `runnable=False` (so `gsp lab run` exits 2 with the file named) and keeps the policy `runnable` while at least one condition can run. `ConditionSpec.runnable` was introduced for conditions without a run hook, and this is a second use | A policy per task (`robomimic/si-can`): it breaks the fixed policy names |
+| Proposed contract change, not made | `format_policy_rows` prints a reason only for `unavailable` policies, so a `runnable` Robomimic policy's "not runnable for lift: missing ..." is not shown by `gsp lab policies`. The smallest change is to print `  - <reason>` whenever `reason` is not `None`. No Push-T output changes, because its runnable policies have no reason. It changes core behaviour, so it needs its own review | Hiding the information: it is still in `tasks list --verbose` and in the `run` error |
+| `tasks list` status | `ready` for an installed pack without the extra: the status describes the pack, and policy availability is per policy | Counting packages in the status: Push-T would then not be `ready` in a plain install |
+| Per-trial worker | The research modules read `TASK` once and keep the environment in a singleton, so each trial runs in a new process | One process per condition: more state to manage for a few seconds saved |
+| Reset seeding | The hook reseeds `env.rng` from the cell's seed before each reset (Robosuite 1.5.2 ignores the global numpy seed that the runners set). Found while checking that two runs of one seed give one fingerprint; without it the pair matcher marks every pair incompatible | Leaving the resets random: no comparison would ever be valid. Editing `Robomimic/core/robomimic_env.py`: not allowed |
+| Outcome | `terminated` only after a simulation error; `truncated` only for a capped rollout without success; native success is `max(step reward) >= 1.0`. The environment never ends an episode, so `truncated = cap reached` would file every success as a truncated failure in `failure_category` | Copying "reached the cap" from Push-T |
+| Process check | Separation on `obs.eef_pos` at 0.02 m for CCG and STEG only, where the runners' own collision rule is the evidence; native success alone for SI | A rule for every policy: it would be `unknown` for SI |
+| Seeds | The pack records a seed whose unguided pass fails as crashed with the runners' own skip reason. Comparison seeds are chosen from seeds whose unguided pass succeeds | Silently running another seed |
+| Fixtures | Synthetic and flagged so. The scenario runs are written by the lab's own exporter from a synthetic run hook, because the pack cannot run the simulator offline | Real runs as fixtures: they need checkpoints and take minutes |
+
+### Robomimic validation run choice (recorded before the run)
+
+Recorded before any comparison was run, with the committed files `packs/robomimic/configs/comparison_si_noise.json` and `packs/robomimic/configs/gate_native.json`.
+
+| Item | Choice | Reason |
+| --- | --- | --- |
+| What was screened first | Unguided STEG passes of `can` seeds 1 to 12, and `run_trial.py` itself for SI on `can` and `square`, seeds 0 to 2 | The CCG and STEG runners skip a seed whose unguided pass does not succeed. All twelve passes ended with maximum reward 0.0, and the unmodified `run_trial.py` also ended with 0.0 for SI. The runner's own control-mode replay printed `max_r(True)=0.0 | max_r(False)=0.0`, which is the known "replay may fail on modern MuJoCo" risk. No obstacle policy can produce a valid pair here |
+| Baseline | `robomimic/si` with its registered default (`sigma_infer` 0.0, the ODE run of `Robomimic/run_trial.py`) | The policy the runner script runs by default |
+| Candidate | `robomimic/si` with `sigma_infer` 0.05 | One declared difference, no code change: the sampling noise the CCG and STEG runners use (`inference_ccg.py:169`) |
+| Condition and seeds | `can`; seeds 0, 1, 2 | Explicit list. About 35 s per trial on this CPU |
+| Gate | `gate_native.json` | SI has no obstacle, so there is no process check (see section 3 of the pack page) |
+
+The verdict is whatever the declared rule produces. This run checks the recording, pairing, gate and report path in the real simulator; it says nothing about the policies, because none of them reaches the task goal in this environment.
+
 ## Removal manifest
 
 Every pre-existing file in the starting commit `6a0b8ad` has one action. The removals proposed in the first release were approved by the maintainer in the v3 follow-up prompt (2026-11-27), which serves as the itemised approval that `AGENTS.md` asks for. They were carried out on the branch `feature/lab-simulator-plugins`, in the commit with the subject `chore: remove approved files and scratch page`.

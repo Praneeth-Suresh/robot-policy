@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "guided-streaming-policy"
-version = "0.1.0"
+version = "0.2.0"
 description = "Reusable tooling and guidance components for robot-policy experiments."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -35,6 +35,7 @@ pusht = [
   "gym==0.26.2",
   "imageio==2.37.2",
   "ipython==8.37.0",
+  "numcodecs<0.16",
   "numpy==1.26.4",
   "opencv-python==4.9.0.80",
   "pandas==2.3.3",
@@ -104,10 +105,14 @@ max-complexity = 10
 [tool.mypy]
 python_version = "3.10"
 strict = true
-files = ["guided_streaming_policy/lab"]
+files = ["guided_streaming_policy/lab", "packs/robomimic/gsp_lab_robomimic"]
+
+[[tool.mypy.overrides]]
+module = ["h5py", "h5py.*", "torch", "torch.*"]
+ignore_missing_imports = true
 
 [tool.vulture]
-paths = ["guided_streaming_policy/lab"]
+paths = ["guided_streaming_policy/lab", "packs/robomimic/gsp_lab_robomimic"]
 min_confidence = 80
 
 [tool.setuptools.package-data]

@@ -1,0 +1,11 @@
+{
+  "entry_point": "inference.inference_steg:run_ssip_teg_inference",
+  "policy": "robomimic/steg",
+  "settings": {
+    "K_horizon": 4,
+    "N_ensemble": 32,
+    "activation_dist": 0.3,
+    "guidance_scale": 10.0,
+    "update_interval": 1
+  }
+}
