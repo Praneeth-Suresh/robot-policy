@@ -96,3 +96,51 @@ Published checkpoints cover Can and Square only. No Lift policy or critic checkp
 | `huggingface-hub` conflict | Environment-only workaround from the README; not changed here. |
 | Own environment and OSMesa | The pack installs without the `robomimic` extra and everything offline works; the run hook needs `.venv-robomimic`. |
 | The report's top-down panel draws only 2-D position fields | No recorded field is 2-D, so the panel has no track to draw. See [section 4](#4-limitations). |
+
+## 2. What the pack does
+
+| Topic | Decision |
+| --- | --- |
+| Where it lives | `packs/robomimic/`, distribution `gsp-lab-robomimic`, package `gsp_lab_robomimic`, entry point `robomimic = gsp_lab_robomimic.adapter:RobomimicTask`. No file in `guided_streaming_policy/lab/` changed. |
+| Conditions | `can`, `square`, `lift`. A condition is runnable when its dataset and `<task>_state_1200_ep_si_abs.ckpt` exist. Otherwise `gsp lab run` refuses it with exit 2 and the description names the missing file. |
+| Policies | `robomimic/si`, `robomimic/ccg`, `robomimic/steg`, each pinned by the sha256 of its checkpoints and the hash of its resolved default configuration (`gsp_lab_robomimic/pins.json`). Lift checkpoints are pinned as `null`. |
+| Policy status | `unavailable` when a package or the checkout is missing, or a runnable condition lacks one of the policy's files (CCG needs `Robust_critic_<task>_latest_checkpoint.pth`). Otherwise `runnable`, and the reason still names the conditions that cannot run, for example `not runnable for lift: missing Robomimic/checkpoint/lift_state_1200_ep_si_abs.ckpt`. |
+| Tunable defaults | One default per policy. `robomimic/ccg` `guidance_scale` is 25.0, the Can value in `Robomimic/core/config.py:59`; Square uses 70.0 (`:65`) and Lift 100.0 (`:71`), so set it with `overrides` in a comparison for those tasks. |
+| Checkout | The research scripts, datasets and checkpoints are not in a wheel. The pack reads the repository root from the environment variable `GSP_LAB_CHECKOUT`, and otherwise from the location of the installed lab, which works for `pip install -e .`. |
+| Observation record | `object_pos` (3), `object_quat` (4), `object_to_eef_pos` (3), `eef_pos` (3), `eef_quat` (4), `gripper_qpos_left`, `gripper_qpos_right`. The lab declares one schema per pack, but `object` has 14 values for Can and Square and 10 for Lift, so only the parts every task has are recorded, in the same shape. `object_to_eef_quat` (Can and Square only) is not recorded. The gripper is two scalars so that no field has shape `[2]`, which the report would draw as a top-down track. |
+| Action record | `target_pos` (3, m), `target_rot` (3, axis-angle, rad), `gripper` (command): the 7-value absolute action given to the environment. |
+| Recording | A worker process per trial imports the unmodified research module and swaps its module-global `wrapper` for a proxy that records each reset and step, then restores it. Nothing under `Robomimic/` is edited, and a test shows that the calls reaching the environment are the same with and without the proxy. A worker per trial is needed because the task is read once at import and the environment is a singleton. |
+| Reset seeding | Robosuite 1.5.2 draws placement from `env.rng`, a numpy `Generator` created at construction (`robosuite/environments/base.py:142`). The runners seed only the global numpy state, so the same seed gave a different start state on every run (checked: two runs of `robomimic/si`, `can`, seed 0 gave different object positions). The proxy resets that generator in place from the cell's seed before every reset, so the same cell starts from the same state. Without this every baseline and candidate pair would be `incompatible`. |
+| Reset fingerprint | sha256 of the reset observation and the full MuJoCo state (`env.get_state()["states"]`), rounded to six decimals. |
+| Seeds the runners skip | For `ccg` and `steg` the obstacle comes from an unguided pass of the same seed, and a seed whose unguided pass does not succeed is skipped by the runners. The hook records such a cell as a crashed trial with that reason. Choose seeds whose unguided pass succeeds. |
+| Obstacle | A point in the Robosuite world frame, in metres, placed exactly as `run_experiment_100_trials` places it, with the same random calls in the same order. The geometry records `radius: 0` because the runners define a collision only by distance. |
+| Outcome | `native_success` is `max(step reward) >= 1.0`. `terminated` is true only after a simulation error. `truncated` is true when the 400-step cap ended a rollout that had not reached success. The recorded maximum reward must equal the runner's own, otherwise the trial is recorded as crashed. |
+| Demonstrations | `gsp lab doctor <low_dim_abs.hdf5> --task robomimic` reads the file lazily and read-only. Splits come from the file's `mask/train` and `mask/valid`, which the reader checks against the demonstration keys (a mask naming a missing demonstration, or two masks sharing one, is refused). All three published files have 180 train and 20 valid demonstrations, disjoint and covering the 200; Doctor reports no finding on any of them. A file with delta actions is refused. |
+| `tasks list` status | `ready` means the pack loads, matches the contract and ships its pins and fixtures. Whether the simulator can run is per policy (`gsp lab policies --task robomimic`), so a pack installed without the extra is `ready` and every policy is `unavailable`. |
+
+## 3. Gate configuration
+
+Both files are in `packs/robomimic/configs/` and were committed before any real comparison was run.
+
+| File | Rules | Use it for |
+| --- | --- | --- |
+| `gate_obstacle.json` | `success_not_worse` (candidate minus baseline native success rate, at least -0.1) and `separation_proxy` (minimum distance of `obs.eef_pos` to the obstacle, at least 0.02 m, coverage at least 0.95), both required; 3 completed pairs, no missing or incompatible pairs | `ccg` and `steg` candidates |
+| `gate_native.json` | `success_not_worse` only | `robomimic/si` candidates and anything without an obstacle |
+
+Why there is a process check. The CCG and STEG runners define a collision as the end-effector position from the observation coming within 0.02 m of the obstacle point (`inference_ccg.py:190-201`, `inference_steg.py:226-234`, `my_utils.py:105`), and they return that flag as `has_collided`. The recorded `obs.eef_pos` is that position before each action, and the geometry holds the obstacle point, so the rule reproduces the runner's flag from recorded data. The rule is still a proxy for contact: the obstacle is virtual and never part of the physics.
+
+Why `robomimic/si` has none. Its runner has no obstacle and returns only the reward list (`inference_si.py:93-259`), so nothing evidences a constraint. A gate with the separation rule would be `unknown` for an SI candidate and block with exit 2, which is the correct reaction to missing evidence, so use `gate_native.json` there. The pack invents no constraint for it.
+
+Native success is copied from the run and never recomputed. A success does not end a Robomimic episode, so a successful trial still has 400 steps.
+
+## 4. Limitations
+
+- **No Lift.** No Lift policy or critic checkpoint is published. `lift` is declared and refused with the file it needs. It cannot be verified in simulation here.
+- **Cost.** A worker per trial loads the checkpoint and builds the environment every time, and `ccg` and `steg` run two passes (the unguided pass and the guided one). On the development CPU a `robomimic/si` trial takes about 30 s; see the real run below for `robomimic/steg`.
+- **Success does not stop a rollout.** Every trial has 400 steps, so the step count says nothing about speed. Use `native.first_success_step`.
+- **Skipped seeds.** A seed whose unguided pass fails is recorded as crashed with the runner's own reason. The unguided success rate of the policies is low on this machine, which the README already warns about for the Can replay on modern MuJoCo.
+- **Policy defaults are per policy.** CCG's research default scale differs per task (see section 2).
+- **Partial availability is shown only on the run and listing paths.** `gsp lab policies` prints a reason only for `unavailable` policies, so a `runnable` policy's list of conditions that cannot run is visible in `gsp lab tasks list --verbose` and in the `gsp lab run` error, not in `gsp lab policies`. The one-line change that would show it is proposed in [decisions](decisions.md) and was not made.
+- **Report panel.** No recorded field is 2-D, so the report's top-down panel has no track to draw. The signal plots (separation, action magnitude) work. A manipulation scene needs its own view, which is outside this release. A test renders the fixture report and checks both facts.
+- **Stale research warnings.** The datasets were recorded with Robosuite 1.5.1 and the environment is 1.5.2, which Robomimic reports as a version mismatch. The pack changes nothing about that.
+- **Fixtures are synthetic** and say so in every manifest and in the report header. They are not a benchmark.
