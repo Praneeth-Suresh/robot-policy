@@ -71,6 +71,25 @@ Design skill: `frontend-design` from <https://github.com/anthropics/skills> (Apa
 | Reproducibility pages | Not merged: one is the research preservation policy, the other the lab's pins and regeneration commands. They link to each other | Merging: they answer different questions. |
 | Not done | No simulator other than Push-T and the sample rail pack. Robomimic stays a later pack | |
 
+## Recorded afterwards (v3 follow-up)
+
+Two facts the v3 pull request (merge `52db2dd`) left unrecorded.
+
+| Item | Value | How it was measured |
+| --- | --- | --- |
+| Built wheel of `guided-streaming-policy` 0.1.0 at `52db2dd` | `guided_streaming_policy-0.1.0-py3-none-any.whl`, 270,704 bytes (264.4 KiB) | `uv build --wheel` in a clean `git worktree` of `52db2dd` |
+
+Files that the v3 pull request removed, from `git show --stat 07755ca` (`chore: remove approved files and scratch page`):
+
+| Path | Removed size |
+| --- | --- |
+| `curriculum.md` | 493 lines |
+| `p.html` | 1 line |
+| `Robomimic/si_can_results/streaming_si_ode.gif` | 17,077,734 bytes |
+| `Robomimic/si_can_results/streaming_si_sde.gif` | 17,378,841 bytes |
+
+The same commit also edited `.beryl/agent/project-brief.md` (one line) and this file. All four removals stay in Git history at `6a0b8ad`.
+
 ## Removal manifest
 
 Every pre-existing file in the starting commit `6a0b8ad` has one action. The removals proposed in the first release were approved by the maintainer in the v3 follow-up prompt (2026-11-27), which serves as the itemised approval that `AGENTS.md` asks for. They were carried out on the branch `feature/lab-simulator-plugins`, in the commit with the subject `chore: remove approved files and scratch page`.
