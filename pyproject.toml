@@ -108,7 +108,7 @@ strict = true
 files = ["guided_streaming_policy/lab", "packs/robomimic/gsp_lab_robomimic"]
 
 [[tool.mypy.overrides]]
-module = ["h5py", "h5py.*"]
+module = ["h5py", "h5py.*", "torch", "torch.*"]
 ignore_missing_imports = true
 
 [tool.vulture]
