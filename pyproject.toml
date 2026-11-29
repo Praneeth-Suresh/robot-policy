@@ -35,6 +35,7 @@ pusht = [
   "gym==0.26.2",
   "imageio==2.37.2",
   "ipython==8.37.0",
+  "numcodecs<0.16",
   "numpy==1.26.4",
   "opencv-python==4.9.0.80",
   "pandas==2.3.3",
