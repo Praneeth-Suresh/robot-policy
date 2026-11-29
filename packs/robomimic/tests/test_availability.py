@@ -109,10 +109,11 @@ class RunSetupTests(unittest.TestCase):
         self.assertEqual(code, 2, error)
         self.assertIn("supported: can, square, lift", error)
 
-    def test_run_without_the_simulator_exits_two_before_any_trial(self) -> None:
+    def test_run_with_unpinned_files_or_no_simulator_exits_two_before_any_trial(self) -> None:
         code, error = self.run_variant("can", CAN_SQUARE)
         self.assertEqual(code, 2, error)
-        self.assertIn("simulator version mismatch", error)
+        # Without the extra the simulator version differs; with it the empty files fail the pin.
+        self.assertRegex(error, "simulator version mismatch|pin changed")
         self.assertFalse((self.temporary / "out").exists())
 
 
