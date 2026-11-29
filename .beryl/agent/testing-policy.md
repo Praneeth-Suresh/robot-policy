@@ -9,9 +9,9 @@
 | Unit tests | `python -m unittest discover -s tests -v` (lab tests: `tests/lab/`) | available after UV sync | Focused tests in `tests/` |
 | Compile smoke check | `uv run python -m compileall -q guided_streaming_policy Push-T tests` | available after UV sync | Catches syntax/import compilation errors |
 | Environment check | `gsp check-env` | available after install | Dependency and asset readiness |
-| Lint | `python -m ruff check guided_streaming_policy/lab tests/lab` | available after `--extra dev` | Lab package and its tests only |
-| Typecheck | `python -m mypy` | available after `--extra dev` | Strict, lab package only |
-| Dead code | `python -m vulture` | available after `--extra dev` | Lab package only |
+| Lint | `python -m ruff check guided_streaming_policy/lab tests/lab packs/robomimic` | available after `--extra dev` | Lab package, its tests and `packs/robomimic` |
+| Typecheck | `python -m mypy` | available after `--extra dev` | Strict, lab package and `packs/robomimic` |
+| Dead code | `python -m vulture` | available after `--extra dev` | Lab package and `packs/robomimic` |
 | Lab offline demo | `gsp lab demo --out out/demo` | available after install | Exits 1 by design (seeded regression) |
 | Robomimic runtime | Linux + modern MuJoCo + OSMesa | platform-dependent | Not runnable on this Windows host |
 

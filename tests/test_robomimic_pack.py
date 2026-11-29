@@ -15,10 +15,12 @@ _PACK = Path(__file__).resolve().parents[1] / "packs" / "robomimic"
 
 
 def load_tests(
-    loader: unittest.TestLoader, tests: unittest.TestSuite, _pattern: str | None,
+    _loader: unittest.TestLoader, tests: unittest.TestSuite, _pattern: str | None,
 ) -> unittest.TestSuite:
     """Discover the pack's tests; the first sys.path entry wins over any installed copy."""
     if str(_PACK) not in sys.path:
         sys.path.insert(0, str(_PACK))
-    tests.addTests(loader.discover(str(_PACK / "tests"), top_level_dir=str(_PACK / "tests")))
+    # A separate loader: discovery resets the top-level directory of the loader it runs on.
+    nested = unittest.TestLoader()
+    tests.addTests(nested.discover(str(_PACK / "tests"), top_level_dir=str(_PACK / "tests")))
     return tests

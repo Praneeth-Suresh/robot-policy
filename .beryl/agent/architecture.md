@@ -7,7 +7,7 @@
 | Reusable policy core | Sequence windows, normalization, interpolation, flow-policy building blocks, CAR guidance | Dataset-specific loading, benchmark rendering, experiment orchestration | `guided_streaming_policy/core/` |
 | Experiment adapters | Dataset loading, model construction, training and inference procedures for one benchmark | General-purpose policy abstractions | `Push-T/`, `Robomimic/` |
 | CLI and configuration | Discoverable commands, task validation, environment checks, command dispatch | Core model behavior and benchmark internals | `guided_streaming_policy/cli.py` |
-| Policy Trace Lab | Versioned episode traces, Dataset Doctor, paired comparison, rollout gate, offline replay report, task-adapter contract, reference-policy registry and pins | Simulator physics, training, policy math | `guided_streaming_policy/lab/` (`gsp lab`) |
+| Policy Trace Lab | Versioned episode traces, Dataset Doctor, paired comparison, rollout gate, offline replay report, task-adapter contract, reference-policy registry and pins | Simulator physics, training, policy math | `guided_streaming_policy/lab/` (`gsp lab`), plus task packs in `packs/<name>/` |
 | Verification | Unit tests, compile checks, and deterministic Beryl checks | Experiment results and external simulator behavior | `tests/`, `.beryl/scripts/check.sh` |
 
 ## Boundary Rules

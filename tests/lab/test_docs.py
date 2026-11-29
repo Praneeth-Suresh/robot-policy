@@ -24,6 +24,7 @@ _EXPECTED_PAGES = {
     "limitations.md",
     "real-run.md",
     "reproducibility.md",
+    "robomimic.md",
     "schema.md",
 }
 _LINK = re.compile(r'(!?)\[([^\]\n]*)\]\((<[^>\n]+>|[^\s)]+)(?:\s+"[^"\n]*")?\)')

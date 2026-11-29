@@ -9,7 +9,7 @@
 
 **Validate robot data. Compare policies. Replay regressions.**
 
-Policy Trace Lab is an open-source workbench that checks demonstration data, compares two robot policies under identical simulation conditions against a release rule you declare in advance, and opens the first regression at the timestep that caused it. It works on Push-T today. A new simulator is added by installing a task pack, with no change to its core (Robomimic is next).
+Policy Trace Lab is an open-source workbench that checks demonstration data, compares two robot policies under identical simulation conditions against a release rule you declare in advance, and opens the first regression at the timestep that caused it. It works on Push-T today. A new simulator is added by installing a task pack, with no change to its core. Robomimic is the first pack added that way.
 
 [Quickstart](#quickstart) · [See it work](#see-it-work-a-real-push-t-run) · [Which command do I run?](#which-command-do-i-run) · [Command reference](#command-reference) · [Guided workflows](#guided-workflows) · [Reference policies](#play-with-the-reference-policies) · [Plug in a simulator](#plug-in-a-simulator) · [Configuration](#configuration-reference) · [Exit codes](#exit-codes) · [Troubleshooting](#troubleshooting)
 
@@ -623,6 +623,28 @@ gsp lab report out/compare/compare.json --gate out/gate/gate.json --out out/repo
 
 To make it your own, replace the simulator and the run hook, keep `probe()` and `policies()` free of heavy imports, regenerate the fixtures with `python tools/build_fixtures.py`, and rerun `gsp lab tasks check`. The contract, the ten fixture cases, the two ways to ship a pack (a separate package, or built in for maintainers) and the risks for the Robomimic pack are in [adding a simulator](docs/lab/adding-a-task.md).
 
+### Install the Robomimic pack
+
+Robomimic is a separate distribution in this repository, `packs/robomimic`. The default install of the lab gains no dependency from it. From the repository root:
+
+```bash
+pip install .                                  # the lab
+pip install ./packs/robomimic                  # the pack, without the simulator
+gsp lab tasks list                             # robomimic: ready, 3 policies, 3 conditions
+gsp lab tasks check robomimic                  # the conformance suite; simulator-only checks are skipped, with the reason
+gsp lab demo --task robomimic --out out/robomimic-demo   # offline, synthetic fixtures; exits 1 by design
+```
+
+Without the extra, `gsp lab policies --task robomimic` lists all three policies as `unavailable` and names what is missing. To run the simulator, install the pack's `robomimic` extra (`h5py` and the lab's `robomimic` extra) into the Robomimic environment of [Setup and assets](#setup-and-assets), and tell the pack where the source checkout is. Do not use `uv sync` for this: it would remove the pack.
+
+```bash
+uv pip install --python .venv-robomimic/bin/python --no-deps -e ./packs/robomimic
+export GSP_LAB_CHECKOUT="$PWD"                 # not needed when the lab itself is installed with -e
+.venv-robomimic/bin/gsp lab policies --task robomimic
+```
+
+The pack needs the source checkout for the research code in `Robomimic/`, the datasets and the checkpoints, as Push-T does. `GSP_LAB_CHECKOUT` names the repository root and overrides the location of the installed lab.
+
 ## Configuration reference
 
 Both configs are JSON files (the standard library has no YAML parser and the default install adds no dependency). Unknown keys are errors. Schemas: [comparison](schemas/comparison_config.schema.json), [gate](schemas/gate_config.schema.json).
@@ -739,7 +761,7 @@ Verdict order: invalid input or coverage beyond the limits gives exit 2; a requi
 | Task | In the lab | How it ships | Notes |
 | --- | --- | --- | --- |
 | Push-T | Supported: demonstration reader, run hook, five reference policies, fixtures | Built in | Conditions: `static` runs through the lab; `dynamic` is declared and runs through the research scripts only. |
-| Robomimic (`can`, `square`, `lift`) | Not yet | Not yet | Available through the existing research commands (`gsp run mimic-*`). It comes to the lab as a task pack through [adding a simulator](docs/lab/adding-a-task.md). |
+| Robomimic (`can`, `square`, `lift`) | Supported: demonstration reader, run hook, three reference policies (`robomimic/si`, `robomimic/ccg`, `robomimic/steg`), fixtures. `lift` is declared, but no Lift checkpoint is published | Plugin (`packs/robomimic`) | Install it as shown in [Install the Robomimic pack](#install-the-robomimic-pack). Details, gate configuration and limits: [Robomimic task pack](docs/lab/robomimic.md). |
 | Your simulator | Through `gsp lab tasks new` | Plugin | A pip-installable pack registered under the `gsp_lab.tasks` entry point. See [Plug in a simulator](#plug-in-a-simulator). |
 
 ## Documentation
@@ -753,6 +775,7 @@ Verdict order: invalid input or coverage beyond the limits gives exit 2; a requi
 | [Baseline](docs/lab/baseline.md) | What the Push-T code really exposes, with source references |
 | [Real run](docs/lab/real-run.md) | The validation runs of the reference policies |
 | [Decisions](docs/lab/decisions.md) | Assumptions, alternatives, brand rationale, removal manifest |
+| [Robomimic task pack](docs/lab/robomimic.md) | What the Robomimic scripts really do, with source references; the pack's decisions, gate configuration and limitations |
 | [Adding a simulator](docs/lab/adding-a-task.md) | The task-pack contract, the two ways to ship a pack, the steps and exit checks, and the Robomimic risks |
 | [Brand guide](docs/brand/BRAND.md) | Name, logo, colour and type rules |
 

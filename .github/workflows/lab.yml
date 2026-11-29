@@ -13,7 +13,7 @@ jobs:
         with:
           python-version: '3.10'
       - run: python -m pip install -e ".[dev]" numpy==1.26.4 zarr==2.18.3
-      - run: python -m ruff check guided_streaming_policy/lab tests/lab
+      - run: python -m ruff check guided_streaming_policy/lab tests/lab packs/robomimic
       - run: python -m mypy
       - run: python -m vulture
       - run: python -m compileall -q guided_streaming_policy Push-T tests
@@ -67,6 +67,38 @@ jobs:
           gsp lab tasks list | grep -E '^broken .* broken: ImportError'
           set +e; gsp lab demo --out out/demo-after-broken; code=$?; set -e
           test "$code" -eq 1
+      - name: The lab itself did not change
+        shell: bash
+        run: test -z "$(git status --porcelain -- guided_streaming_policy/lab)"
+
+  robomimic-pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Install the lab and the pack, without the robomimic extra
+        run: |
+          python -m venv "$RUNNER_TEMP/robomimic-venv"
+          "$RUNNER_TEMP/robomimic-venv/bin/python" -m pip install . ./packs/robomimic
+      - name: The pack's own tests
+        run: |
+          "$RUNNER_TEMP/robomimic-venv/bin/python" -m unittest discover -s packs/robomimic/tests
+      - name: List, check and demo offline
+        shell: bash
+        run: |
+          set -eu
+          export PATH="$RUNNER_TEMP/robomimic-venv/bin:$PATH"
+          mkdir "$RUNNER_TEMP/robomimic-work"
+          cd "$RUNNER_TEMP/robomimic-work"
+          gsp lab tasks list | grep -E '^robomimic +gsp-lab-robomimic .* ready +3 +can, square, lift'
+          gsp lab tasks check robomimic | tee check.txt
+          grep -E '^skip reset_fingerprint: no runnable policy' check.txt
+          gsp lab policies --task robomimic | grep -E '^robomimic/si +unavailable'
+          set +e; gsp lab demo --task robomimic --out out/robomimic-demo; code=$?; set -e
+          test "$code" -eq 1
+          python -c "import json; from pathlib import Path; gate = json.loads(Path('out/robomimic-demo/gate/gate.json').read_text()); assert gate['verdict'] == 'REGRESSION'; assert any(rule['id'] == 'separation_proxy' and rule['verdict'] == 'fail' for rule in gate['rules'])"
       - name: The lab itself did not change
         shell: bash
         run: test -z "$(git status --porcelain -- guided_streaming_policy/lab)"
