@@ -112,6 +112,20 @@ The pack lives in `packs/robomimic/` and no module of the lab core changed for i
 | Seeds | The pack records a seed whose unguided pass fails as crashed with the runners' own skip reason. Comparison seeds are chosen from seeds whose unguided pass succeeds | Silently running another seed |
 | Fixtures | Synthetic and flagged so. The scenario runs are written by the lab's own exporter from a synthetic run hook, because the pack cannot run the simulator offline | Real runs as fixtures: they need checkpoints and take minutes |
 
+### Robomimic validation run choice (recorded before the run)
+
+Recorded before any comparison was run, with the committed files `packs/robomimic/configs/comparison_si_noise.json` and `packs/robomimic/configs/gate_native.json`.
+
+| Item | Choice | Reason |
+| --- | --- | --- |
+| What was screened first | Unguided STEG passes of `can` seeds 1 to 12, and `run_trial.py` itself for SI on `can` and `square`, seeds 0 to 2 | The CCG and STEG runners skip a seed whose unguided pass does not succeed. All twelve passes ended with maximum reward 0.0, and the unmodified `run_trial.py` also ended with 0.0 for SI. The runner's own control-mode replay printed `max_r(True)=0.0 | max_r(False)=0.0`, which is the known "replay may fail on modern MuJoCo" risk. No obstacle policy can produce a valid pair here |
+| Baseline | `robomimic/si` with its registered default (`sigma_infer` 0.0, the ODE run of `Robomimic/run_trial.py`) | The policy the runner script runs by default |
+| Candidate | `robomimic/si` with `sigma_infer` 0.05 | One declared difference, no code change: the sampling noise the CCG and STEG runners use (`inference_ccg.py:169`) |
+| Condition and seeds | `can`; seeds 0, 1, 2 | Explicit list. About 35 s per trial on this CPU |
+| Gate | `gate_native.json` | SI has no obstacle, so there is no process check (see section 3 of the pack page) |
+
+The verdict is whatever the declared rule produces. This run checks the recording, pairing, gate and report path in the real simulator; it says nothing about the policies, because none of them reaches the task goal in this environment.
+
 ## Removal manifest
 
 Every pre-existing file in the starting commit `6a0b8ad` has one action. The removals proposed in the first release were approved by the maintainer in the v3 follow-up prompt (2026-11-27), which serves as the itemised approval that `AGENTS.md` asks for. They were carried out on the branch `feature/lab-simulator-plugins`, in the commit with the subject `chore: remove approved files and scratch page`.

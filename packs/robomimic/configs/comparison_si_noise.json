@@ -1,0 +1,12 @@
+{
+  "schema_version": "0.1",
+  "name": "robomimic_si_noise_v1",
+  "task": "robomimic",
+  "simulator_version": "1.5.2",
+  "matrix": {"conditions": ["can"], "seeds": [0, 1, 2]},
+  "variants": {
+    "baseline": {"policy": "robomimic/si"},
+    "candidate": {"policy": "robomimic/si", "overrides": {"sigma_infer": 0.05}}
+  },
+  "intended_differences": ["overrides.sigma_infer"]
+}
