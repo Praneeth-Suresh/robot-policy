@@ -90,6 +90,28 @@ Files that the v3 pull request removed, from `git show --stat 07755ca` (`chore: 
 
 The same commit also edited `.beryl/agent/project-brief.md` (one line) and this file. All four removals stay in Git history at `6a0b8ad`.
 
+## Robomimic pack (first simulator added through the plugin path)
+
+The pack lives in `packs/robomimic/` and no module of the lab core changed for it. The full inspection, gate and limitations are in [Robomimic task pack](robomimic.md). These are the decisions that touch the plugin contract or the repository layout.
+
+| Topic | Decision | Alternatives considered |
+| --- | --- | --- |
+| Core changes | None. Every point below was solved inside the pack | Editing the core: the goal of this release is to prove that it is not needed |
+| Tests | The pack's tests live in `packs/robomimic/tests` and run on their own (`cd packs/robomimic && python -m unittest discover -s tests`). `tests/test_robomimic_pack.py` loads them into `python -m unittest discover -s tests` with the `load_tests` protocol | Putting them under `tests/lab`: they would travel with the lab, not with the pack |
+| Quality gates | `ruff` runs on `packs/robomimic`; `mypy` and `vulture` run on `packs/robomimic/gsp_lab_robomimic` (root `pyproject.toml`). `h5py` has no stubs, so it is an `ignore_missing_imports` override. A pack test enforces the 400-line, 50-line, `__all__`, typed-API and no-heavy-import rules | A separate configuration in the pack: two places to keep equal |
+| Dependencies | The default install gains none. The pack's `robomimic` extra is `h5py` plus the lab's own `robomimic` extra, so the simulator pins stay in one place | Copying the pins: they would drift |
+| Checkout | `GSP_LAB_CHECKOUT`, then the location of the installed lab (the Push-T way, which works for an editable install only). The Push-T adapter has no documented override | A hard-coded path |
+| Observation schema | One fixed schema per pack, because `observation_schema()` takes no condition and the exporter writes it into every manifest. `object` differs between Lift (10) and Can and Square (14), so the common parts are recorded and `object_to_eef_quat` is dropped | Per-condition schemas: they need a contract change (`observation_schema(condition)`), which would bump the contract version |
+| Availability per condition | Policy status is per policy and the exporter accepts only `runnable`. The pack makes a condition without its checkpoint `runnable=False` (so `gsp lab run` exits 2 with the file named) and keeps the policy `runnable` while at least one condition can run. `ConditionSpec.runnable` was introduced for conditions without a run hook, and this is a second use | A policy per task (`robomimic/si-can`): it breaks the fixed policy names |
+| Proposed contract change, not made | `format_policy_rows` prints a reason only for `unavailable` policies, so a `runnable` Robomimic policy's "not runnable for lift: missing ..." is not shown by `gsp lab policies`. The smallest change is to print `  - <reason>` whenever `reason` is not `None`. No Push-T output changes, because its runnable policies have no reason. It changes core behaviour, so it needs its own review | Hiding the information: it is still in `tasks list --verbose` and in the `run` error |
+| `tasks list` status | `ready` for an installed pack without the extra: the status describes the pack, and policy availability is per policy | Counting packages in the status: Push-T would then not be `ready` in a plain install |
+| Per-trial worker | The research modules read `TASK` once and keep the environment in a singleton, so each trial runs in a new process | One process per condition: more state to manage for a few seconds saved |
+| Reset seeding | The hook reseeds `env.rng` from the cell's seed before each reset (Robosuite 1.5.2 ignores the global numpy seed that the runners set). Found while checking that two runs of one seed give one fingerprint; without it the pair matcher marks every pair incompatible | Leaving the resets random: no comparison would ever be valid. Editing `Robomimic/core/robomimic_env.py`: not allowed |
+| Outcome | `terminated` only after a simulation error; `truncated` only for a capped rollout without success; native success is `max(step reward) >= 1.0`. The environment never ends an episode, so `truncated = cap reached` would file every success as a truncated failure in `failure_category` | Copying "reached the cap" from Push-T |
+| Process check | Separation on `obs.eef_pos` at 0.02 m for CCG and STEG only, where the runners' own collision rule is the evidence; native success alone for SI | A rule for every policy: it would be `unknown` for SI |
+| Seeds | The pack records a seed whose unguided pass fails as crashed with the runners' own skip reason. Comparison seeds are chosen from seeds whose unguided pass succeeds | Silently running another seed |
+| Fixtures | Synthetic and flagged so. The scenario runs are written by the lab's own exporter from a synthetic run hook, because the pack cannot run the simulator offline | Real runs as fixtures: they need checkpoints and take minutes |
+
 ## Removal manifest
 
 Every pre-existing file in the starting commit `6a0b8ad` has one action. The removals proposed in the first release were approved by the maintainer in the v3 follow-up prompt (2026-11-27), which serves as the itemised approval that `AGENTS.md` asks for. They were carried out on the branch `feature/lab-simulator-plugins`, in the commit with the subject `chore: remove approved files and scratch page`.

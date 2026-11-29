@@ -4,7 +4,7 @@
 
 - Policy Trace Lab makes no claim about which method is better in general. A report states what the declared gate rule found for the runs it was given.
 - It claims no performance lift and no physical safety guarantee.
-- Out of scope for this release: LeRobot v3 interoperability, simulators other than Push-T (Robomimic comes later through [adding a task](adding-a-task.md)), hardware validation, training changes, hosted dashboards, new model architectures.
+- Out of scope: LeRobot v3 interoperability, simulators other than Push-T and the Robomimic pack, hardware validation, training changes, hosted dashboards, new model architectures.
 - It does not retrain policies or change simulator physics.
 
 ## Proxy metrics
@@ -38,6 +38,16 @@ Each runner call runs three episodes and the lab keeps one. A Push-T trial takes
 
 Fixture data is labelled `synthetic` in every manifest and in the report header. It is never a benchmark.
 
-## Known risks for the next task (Robomimic)
+## Robomimic pack
 
-Listed in [adding a task](adding-a-task.md).
+The pack is described in [Robomimic task pack](robomimic.md). What differs from Push-T:
+
+- **Native success only for `robomimic/si`.** The SI runner has no obstacle and records no distance, so no process check is evidenced for it and its gate (`gate_native.json`) is native success alone. CCG and STEG have a separation rule on `obs.eef_pos`, because their runners define a collision by that distance (0.02 m). It is still a proxy: the obstacle is a virtual point.
+- **Lift cannot run.** No Lift checkpoints are published.
+- **A success does not end an episode.** The environment never terminates, so every trial has 400 steps, and `truncated` is true only for a trial that reached the cap without success.
+- **No 2-D scene.** The report's top-down panel draws only 2-D position fields, and no Robomimic field is 2-D, so only the signal plots appear.
+- **Seeds need help.** Robosuite 1.5.2 ignores the runners' global seed for placement, so the recording hook reseeds the environment's own generator from the cell's seed. Without it no pair would have equal reset fingerprints.
+
+## Known risks
+
+The risks of adding a simulator are listed in [adding a task](adding-a-task.md).
