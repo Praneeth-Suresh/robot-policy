@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 
 from guided_streaming_policy.cli import build_parser
+from tests.lab import isolation
 
 __all__: list[str] = []
 
@@ -151,6 +152,7 @@ class ReadmeTests(unittest.TestCase):
                 result = subprocess.run(
                     [sys.executable, "-m", "guided_streaming_policy", *words[1:]],
                     cwd=_ROOT,
+                    env=isolation.child_environment(),
                     capture_output=True,
                     text=True,
                     check=False,

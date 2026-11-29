@@ -10,7 +10,7 @@ from pathlib import Path
 
 from guided_streaming_policy.cli import main
 from guided_streaming_policy.lab.tasks import registry
-from tests.lab.packs import PACK, PackSpec, ScaffoldedPack, installed_packs
+from tests.lab.packs import PACK, TASK_CLASS, PackSpec, ScaffoldedPack, installed_packs
 
 
 def _lab(*arguments: str) -> tuple[int, str, str]:
@@ -78,14 +78,15 @@ class NewAndCheckTests(unittest.TestCase):
             code, stdout, _ = _lab("tasks", "new", PACK, "--out", str(out))
             self.assertEqual(code, 0)
             self.assertIn(f"gsp lab tasks check {PACK}", stdout)
-            for name in ("pyproject.toml", "README.md", "rail/adapter.py", "rail/simulator.py",
-                         "rail/pins.json", "rail/fixtures/cases.json", "configs/comparison.json",
+            for name in ("pyproject.toml", "README.md", f"{PACK}/adapter.py",
+                         f"{PACK}/simulator.py", f"{PACK}/pins.json",
+                         f"{PACK}/fixtures/cases.json", "configs/comparison.json",
                          "configs/gate.json", "tests/test_contract.py",
                          "tools/build_fixtures.py"):
                 self.assertTrue((out / name).is_file(), name)
             pyproject = (out / "pyproject.toml").read_text()
             self.assertIn('[project.entry-points."gsp_lab.tasks"]', pyproject)
-            self.assertIn('rail = "rail.adapter:RailTask"', pyproject)
+            self.assertIn(f'{PACK} = "{PACK}.adapter:{TASK_CLASS}"', pyproject)
             for path in out.rglob("*"):
                 if path.is_file() and path.suffix in (".py", ".toml", ".md", ".json"):
                     self.assertNotIn("${", path.read_text(), path.name)
@@ -107,8 +108,9 @@ class NewAndCheckTests(unittest.TestCase):
             finally:
                 os.chdir(previous)
             self.assertEqual(code, 0, error)
-            self.assertTrue((Path(temporary) / "relative-pack/rail/fixtures/cases.json").is_file())
-            self.assertIn("task pack rail: relative-pack\n", stdout)
+            cases = Path(temporary) / f"relative-pack/{PACK}/fixtures/cases.json"
+            self.assertTrue(cases.is_file())
+            self.assertIn(f"task pack {PACK}: relative-pack\n", stdout)
 
     def test_usage_errors_exit_three(self) -> None:
         for arguments in (("tasks",), ("tasks", "new", "x"), ("tasks", "check"),
@@ -119,7 +121,7 @@ class NewAndCheckTests(unittest.TestCase):
     def test_check_passes_a_conforming_pack_and_prints_each_result(self) -> None:
         pack = ScaffoldedPack()
         self.addCleanup(pack.close)
-        registry.register(PACK, pack.adapter_module.RailTask)
+        registry.register(PACK, getattr(pack.adapter_module, TASK_CLASS))
         self.addCleanup(registry.unregister, PACK)
         code, out, _ = _lab("tasks", "check", PACK)
         self.assertEqual(code, 0, out)
@@ -130,11 +132,11 @@ class NewAndCheckTests(unittest.TestCase):
     def test_check_exits_one_and_names_the_failing_case(self) -> None:
         pack = ScaffoldedPack()
         self.addCleanup(pack.close)
-        path = pack.root / "rail/fixtures/cases.json"
+        path = pack.root / PACK / "fixtures/cases.json"
         cases = json.loads(path.read_text())
         cases["cases"]["seeded_regression"]["gate_exit"] = 0
         path.write_text(json.dumps(cases))
-        registry.register(PACK, pack.adapter_module.RailTask)
+        registry.register(PACK, getattr(pack.adapter_module, TASK_CLASS))
         self.addCleanup(registry.unregister, PACK)
         code, out, _ = _lab("tasks", "check", PACK)
         self.assertEqual(code, 1)

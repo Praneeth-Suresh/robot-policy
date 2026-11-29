@@ -9,10 +9,14 @@ from pathlib import Path
 from types import ModuleType
 
 from guided_streaming_policy.lab import cli_tasks
+from tests.lab import isolation
 
-__all__ = ["PACK", "PackSpec", "ScaffoldedPack", "installed_packs"]
+__all__ = ["PACK", "PackSpec", "ScaffoldedPack", "TASK_CLASS", "installed_packs"]
 
-PACK = "rail"
+# The scaffolded test pack must not share a name, module or class with the `rail` pack that
+# the README and `gsp lab tasks new` examples use, so an installed `rail` cannot collide.
+PACK = "probe_rail"
+TASK_CLASS = "ProbeRailTask"
 
 
 class PackSpec:
@@ -53,7 +57,8 @@ def installed_packs(*specs: PackSpec) -> Iterator[Path]:
         sys.path.insert(0, temporary)
         importlib.invalidate_caches()
         try:
-            yield root
+            with isolation.show(*(spec.distribution for spec in specs)):
+                yield root
         finally:
             sys.path.remove(temporary)
             for spec in specs:

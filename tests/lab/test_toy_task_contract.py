@@ -20,7 +20,8 @@ from typing import Any
 from guided_streaming_policy.cli import main
 from guided_streaming_policy.lab import cli_tasks, testing
 from guided_streaming_policy.lab.tasks import registry
-from tests.lab.packs import PACK, ScaffoldedPack
+from tests.lab import isolation
+from tests.lab.packs import PACK, TASK_CLASS, ScaffoldedPack
 
 ROOT = Path(__file__).resolve().parents[2]
 _BLOCKED = ("numpy", "torch", "zarr", "pymunk")
@@ -38,7 +39,7 @@ class RailPackConformanceTests(testing.TaskContractTests):
         cls.addClassCleanup(cls.pack.close)
 
     def make_adapter(self) -> Any:
-        return self.pack.adapter_module.RailTask()
+        return getattr(self.pack.adapter_module, TASK_CLASS)()
 
     def test_no_check_is_skipped_for_a_pure_python_pack(self) -> None:
         results = testing.run_conformance(self.make_adapter())
@@ -54,7 +55,7 @@ class RailPipelineTests(unittest.TestCase):
         cls.pack = ScaffoldedPack()
         cls.addClassCleanup(cls.pack.close)
         # The sole wiring a new simulator needs: one registration.
-        registry.register(PACK, cls.pack.adapter_module.RailTask)
+        registry.register(PACK, getattr(cls.pack.adapter_module, TASK_CLASS))
         cls.addClassCleanup(registry.unregister, PACK)
 
     def invoke(self, expected: int, *arguments: str) -> str:
@@ -69,9 +70,9 @@ class RailPipelineTests(unittest.TestCase):
         pack = self.pack.root
         with tempfile.TemporaryDirectory() as temporary:
             out = Path(temporary)
-            self.assertIn("rail/steady", self.invoke(0, "policies", "--task", PACK))
-            self.assertIn("rail", self.invoke(0, "tasks", "list"))
-            fixtures = self.pack.adapter_module.RailTask().fixtures()
+            self.assertIn(f"{PACK}/steady", self.invoke(0, "policies", "--task", PACK))
+            self.assertIn(PACK, self.invoke(0, "tasks", "list"))
+            fixtures = getattr(self.pack.adapter_module, TASK_CLASS)().fixtures()
             self.invoke(0, "doctor", str(fixtures.demo_clean), "--task", PACK,
                         "--out", str(out / "doctor-clean"))
             self.invoke(1, "doctor", str(fixtures.demo_corrupt), "--task", PACK,
@@ -150,7 +151,7 @@ suite = unittest.defaultTestLoader.loadTestsFromName(
 raise SystemExit(not unittest.TextTestRunner().run(suite).wasSuccessful())
 """
         done = subprocess.run([sys.executable, "-c", script], cwd=ROOT, capture_output=True,
-                              text=True, check=False)
+                              text=True, check=False, env=isolation.child_environment())
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
 

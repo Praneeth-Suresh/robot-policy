@@ -10,6 +10,7 @@ from pathlib import Path
 
 from guided_streaming_policy.lab import schema
 from tests.lab.helpers import report_pipeline
+from tests.lab.packs import PACK
 
 __all__: list[str] = []
 
@@ -222,8 +223,8 @@ class ReportTests(unittest.TestCase):
         """Render the scaffolded one-dimensional rail pack's seeded regression."""
         from guided_streaming_policy.lab import cli_tasks, gate, pairing, report
 
-        pack = cli_tasks.scaffold_pack("rail", self.root / "pack")
-        scenario = pack / "rail/fixtures/scenarios/seeded_regression"
+        pack = cli_tasks.scaffold_pack(PACK, self.root / "pack")
+        scenario = pack / PACK / "fixtures/scenarios/seeded_regression"
         comparison = pairing.build_comparison(
             scenario / "baseline",
             scenario / "candidate",
