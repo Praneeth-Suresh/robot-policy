@@ -30,7 +30,7 @@ class ListTests(unittest.TestCase):
         header, row = out.splitlines()[:2]
         self.assertEqual(header.split(), ["NAME", "DISTRIBUTION", "CONTRACT", "STATUS",
                                           "POLICIES", "CONDITIONS"])
-        self.assertEqual(row.split(), ["pusht", "guided-streaming-policy", "0.1.0", "1",
+        self.assertEqual(row.split(), ["pusht", "guided-streaming-policy", "0.2.0", "1",
                                        "ready", "5", "static,", "dynamic"])
 
     def test_verbose_adds_each_condition_with_its_description(self) -> None:

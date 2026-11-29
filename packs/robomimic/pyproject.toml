@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gsp-lab-robomimic"
-version = "0.1.0"
+version = "0.2.0"
 description = "Policy Trace Lab task pack: Robomimic Can, Square and Lift with the SI, CCG and STEG reference policies."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-dependencies = ["guided-streaming-policy>=0.1"]
+dependencies = ["guided-streaming-policy>=0.2"]
 
 [project.optional-dependencies]
 # Everything the run hook and the demonstration reader import. The simulator stack is the

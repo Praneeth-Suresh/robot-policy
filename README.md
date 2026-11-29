@@ -437,7 +437,7 @@ gsp lab tasks list
 
 ```text
 NAME   DISTRIBUTION                   CONTRACT  STATUS  POLICIES  CONDITIONS
-pusht  guided-streaming-policy 0.1.0  1         ready   5         static, dynamic
+pusht  guided-streaming-policy 0.2.0  1         ready   5         static, dynamic
 ```
 
 - **Exit codes:** 0 listed; 3 usage error.
@@ -606,7 +606,7 @@ gsp lab demo --task rail --out out/rail-demo
 
 ```text
 NAME   DISTRIBUTION                   CONTRACT  STATUS  POLICIES  CONDITIONS
-pusht  guided-streaming-policy 0.1.0  1         ready   5         static, dynamic
+pusht  guided-streaming-policy 0.2.0  1         ready   5         static, dynamic
 rail   gsp-lab-rail 0.1.0             1         ready   3         nominal, close_wall
 ```
 

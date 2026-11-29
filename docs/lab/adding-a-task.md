@@ -4,6 +4,10 @@ A **task pack** is one simulator, its task definition, its named conditions and 
 
 This page uses "simulator" in headings and "task pack" in the body. It is not about `gsp list-tasks` or `gsp run <script>`: those drive the legacy research scripts.
 
+## Compatibility promise
+
+Contract version 1 (`CONTRACT_VERSION` in `tasks/base.py`) does not change within the 0.2.x releases. A pack that declares `contract_version = 1` and passes `gsp lab tasks check` on 0.2.0 keeps working on every 0.2.x. Any change to the contract (a member, a field, the meaning of one) bumps the integer and the minor version of the lab together: contract version 2 ships as 0.3.0, and the lab then refuses a pack that declares 1, naming both numbers. The pack's own version follows the lab's minor version it was checked against.
+
 ## Two routes
 
 | Route | Use it when | How it ships |
