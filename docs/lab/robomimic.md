@@ -144,3 +144,50 @@ Native success is copied from the run and never recomputed. A success does not e
 - **Report panel.** No recorded field is 2-D, so the report's top-down panel has no track to draw. The signal plots (separation, action magnitude) work. A manipulation scene needs its own view, which is outside this release. A test renders the fixture report and checks both facts.
 - **Stale research warnings.** The datasets were recorded with Robosuite 1.5.1 and the environment is 1.5.2, which Robomimic reports as a version mismatch. The pack changes nothing about that.
 - **Fixtures are synthetic** and say so in every manifest and in the report header. They are not a benchmark.
+
+## 5. Real run
+
+Verified in simulation, at commit `f708058`, on a CPU with `.venv-robomimic` (Robosuite 1.5.2, MuJoCo 3.4.0, OSMesa). The commands, with the pack installed by `uv pip install --python .venv-robomimic/bin/python --no-deps -e ./packs/robomimic` and `GSP_LAB_CHECKOUT=$PWD`:
+
+```text
+$ gsp lab policies --task robomimic
+NAME             STATUS        PIN                                  PAPER
+robomimic/ccg    runnable      ckpt d8c0561646cc cfg 46e87b41d112   Streaming Flow Policy (Jiang, Ancha et al., CoRL 2025, arXiv:2505.21851); Stochastic interpolants (Albergo, Boffi, Vanden-Eijnden, arXiv:2303.08797); CCG: repo-specific method
+robomimic/si     runnable      ckpt d8c0561646cc cfg 03eebe255703   Streaming Flow Policy (Jiang, Ancha et al., CoRL 2025, arXiv:2505.21851); Stochastic interpolants (Albergo, Boffi, Vanden-Eijnden, arXiv:2303.08797)
+robomimic/steg   runnable      ckpt d8c0561646cc cfg 91a347950720   Streaming Flow Policy (Jiang, Ancha et al., CoRL 2025, arXiv:2505.21851); Stochastic interpolants (Albergo, Boffi, Vanden-Eijnden, arXiv:2303.08797); STEG: repo-specific method
+
+$ gsp lab run --comparison packs/robomimic/configs/comparison_si_noise.json --variant baseline --out out/robomimic-real/runs/baseline
+can seed=0 native_success=False steps=400 seconds=28.009 reason=max_steps
+can seed=1 native_success=False steps=400 seconds=31.908 reason=max_steps
+can seed=2 native_success=False steps=400 seconds=33.192 reason=max_steps
+run: out/robomimic-real/runs/baseline (3 trials)
+
+$ gsp lab run --comparison packs/robomimic/configs/comparison_si_noise.json --variant candidate --out out/robomimic-real/runs/candidate
+can seed=0 native_success=False steps=400 seconds=29.784 reason=max_steps
+can seed=1 native_success=False steps=400 seconds=33.773 reason=max_steps
+can seed=2 native_success=False steps=400 seconds=31.814 reason=max_steps
+run: out/robomimic-real/runs/candidate (3 trials)
+
+$ gsp lab compare out/robomimic-real/runs/baseline out/robomimic-real/runs/candidate --comparison packs/robomimic/configs/comparison_si_noise.json --out out/robomimic-real/compare
+Policy Trace Lab comparison: robomimic_si_noise_v1 (79f507f7fc32)
+coverage: expected=3, completed=3, incompatible=0, missing=0, extra_episodes=0
+native success: baseline=0.0 candidate=0.0 delta=0.0 (n=3)
+valid: true
+compare.json: out/robomimic-real/compare/compare.json
+
+$ gsp lab gate out/robomimic-real/compare/compare.json --gate packs/robomimic/configs/gate_native.json --out out/robomimic-real/gate
+Policy Trace Lab gate: PASS (exit 0)
+PASS success_not_worse: candidate=0.00 baseline=0.00 delta=0.00 threshold=-0.10 fraction of completed pairs
+gate config: robomimic_native_v1 3a0257b3e2ad
+gate.json: out/robomimic-real/gate/gate.json
+exit code: 0
+```
+
+Doctor reported 0 findings on the native `can` file and on both run directories. Screenshots are in the [README](../../README.md#a-real-robomimic-run).
+
+Findings of the run:
+
+- **Task success is 0 everywhere.** The runner's replay of demonstration 0 prints `max_r(True)=0.0 | max_r(False)=0.0 -> choose False`, so its control-mode choice is a default, not a measurement. SI on `can` and `square` seeds 0 to 2 through the unmodified `Robomimic/run_trial.py` gives maximum reward 0.0 as well, matching the lab's recording. The unguided pass of `robomimic/steg` for `can` seeds 1 to 12 gave maximum reward 0.0, so the runners would skip every seed and no CCG or STEG trial could be paired.
+- **Reset seeding mattered.** Before the hook reseeded the simulator, two runs of `can` seed 0 gave different start states. After it, all three pairs have equal fingerprints (`incompatible=0`), and `gsp lab tasks check robomimic` passes `reset_fingerprint`.
+- **Cost.** 28 to 34 s per `robomimic/si` trial including process start-up and checkpoint load.
+- **Not verified in simulation:** `lift` (no checkpoint), CCG and STEG recordings with an obstacle (no valid seed), and the separation rule on real data. These are covered by the synthetic fixtures and unit tests only.
