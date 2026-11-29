@@ -1,0 +1,31 @@
+{
+  "intended_differences": [
+    "overrides.guidance_scale"
+  ],
+  "matrix": {
+    "conditions": [
+      "can"
+    ],
+    "seeds": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  "name": "missing_pairs",
+  "schema_version": "0.1",
+  "simulator_version": "1.5.2",
+  "task": "robomimic",
+  "variants": {
+    "baseline": {
+      "policy": "robomimic/steg"
+    },
+    "candidate": {
+      "overrides": {
+        "guidance_scale": 5.0
+      },
+      "policy": "robomimic/steg"
+    }
+  }
+}

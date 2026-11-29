@@ -1,0 +1,9 @@
+{
+  "entry_point": "inference.inference_ccg:run_ccg_phys_vis_inference",
+  "policy": "robomimic/ccg",
+  "settings": {
+    "activation_dist": 0.2,
+    "guidance_scale": 0.0,
+    "power_k": 2.0
+  }
+}

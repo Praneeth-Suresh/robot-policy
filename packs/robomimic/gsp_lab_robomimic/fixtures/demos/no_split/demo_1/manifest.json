@@ -1,0 +1,114 @@
+{
+  "action_schema": {
+    "convention": "absolute",
+    "fields": {
+      "gripper": {
+        "dtype": "float64",
+        "frame": "gripper_command",
+        "shape": [],
+        "units": "command in [-1, 1]"
+      },
+      "target_pos": {
+        "dtype": "float64",
+        "frame": "robosuite_world",
+        "shape": [
+          3
+        ],
+        "units": "m"
+      },
+      "target_rot": {
+        "dtype": "float64",
+        "frame": "robosuite_world",
+        "shape": [
+          3
+        ],
+        "units": "rad (axis-angle vector)"
+      }
+    }
+  },
+  "condition": "can",
+  "dataset": {
+    "checksum": "fixture",
+    "name": "synthetic/can",
+    "revision": "fixture-v1"
+  },
+  "episode_id": "demo_1",
+  "fields_present": [
+    "obs",
+    "action_executed"
+  ],
+  "kind": "demonstration",
+  "observation_schema": {
+    "fields": {
+      "eef_pos": {
+        "dtype": "float64",
+        "frame": "robosuite_world",
+        "shape": [
+          3
+        ],
+        "units": "m"
+      },
+      "eef_quat": {
+        "dtype": "float64",
+        "frame": "robosuite_world",
+        "shape": [
+          4
+        ],
+        "units": "unit quaternion (x, y, z, w)"
+      },
+      "gripper_qpos_left": {
+        "dtype": "float64",
+        "frame": "gripper_finger_joint",
+        "shape": [],
+        "units": "m"
+      },
+      "gripper_qpos_right": {
+        "dtype": "float64",
+        "frame": "gripper_finger_joint",
+        "shape": [],
+        "units": "m"
+      },
+      "object_pos": {
+        "dtype": "float64",
+        "frame": "robosuite_world",
+        "shape": [
+          3
+        ],
+        "units": "m"
+      },
+      "object_quat": {
+        "dtype": "float64",
+        "frame": "robosuite_world",
+        "shape": [
+          4
+        ],
+        "units": "unit quaternion (x, y, z, w)"
+      },
+      "object_to_eef_pos": {
+        "dtype": "float64",
+        "frame": "robosuite_object_relative_to_eef",
+        "shape": [
+          3
+        ],
+        "units": "m"
+      }
+    }
+  },
+  "provenance": {
+    "command": "packs/robomimic/tools/build_fixtures.py",
+    "created_at": "2026-01-01T00:00:00Z",
+    "git_commit": "fixture",
+    "tool_version": "fixture"
+  },
+  "schema_version": "0.1",
+  "source_episode_id": "demo_1",
+  "split": null,
+  "split_source": "none",
+  "synthetic": true,
+  "task": "robomimic",
+  "timebase": {
+    "dt": 0.05,
+    "mode": "fixed_dt",
+    "unit": "s"
+  }
+}

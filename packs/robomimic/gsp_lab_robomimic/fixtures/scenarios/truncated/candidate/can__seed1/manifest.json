@@ -1,0 +1,164 @@
+{
+  "action_schema": {
+    "convention": "absolute",
+    "fields": {
+      "gripper": {
+        "dtype": "float64",
+        "frame": "gripper_command",
+        "shape": [],
+        "units": "command in [-1, 1]"
+      },
+      "target_pos": {
+        "dtype": "float64",
+        "frame": "robosuite_world",
+        "shape": [
+          3
+        ],
+        "units": "m"
+      },
+      "target_rot": {
+        "dtype": "float64",
+        "frame": "robosuite_world",
+        "shape": [
+          3
+        ],
+        "units": "rad (axis-angle vector)"
+      }
+    }
+  },
+  "condition": "can",
+  "episode_id": "can__seed1",
+  "fields_present": [
+    "obs",
+    "action_executed",
+    "reward",
+    "info",
+    "reset_state_fingerprint",
+    "geometry"
+  ],
+  "geometry": {
+    "obstacles": [
+      {
+        "frame": "robosuite_world",
+        "id": "obstacle_0",
+        "kind": "virtual_point",
+        "position": [
+          0.00511,
+          -0.12368,
+          0.97368
+        ],
+        "radius": 0.0,
+        "source": "inference_ccg.py:366-401 / inference_steg.py:468-497: a point taken from the unguided rollout of the same seed plus a uniform x-y offset of at most 0.02 m; the runners call it a collision when the end effector comes within 0.02 m of this point",
+        "units": "m"
+      }
+    ]
+  },
+  "kind": "rollout",
+  "observation_schema": {
+    "fields": {
+      "eef_pos": {
+        "dtype": "float64",
+        "frame": "robosuite_world",
+        "shape": [
+          3
+        ],
+        "units": "m"
+      },
+      "eef_quat": {
+        "dtype": "float64",
+        "frame": "robosuite_world",
+        "shape": [
+          4
+        ],
+        "units": "unit quaternion (x, y, z, w)"
+      },
+      "gripper_qpos_left": {
+        "dtype": "float64",
+        "frame": "gripper_finger_joint",
+        "shape": [],
+        "units": "m"
+      },
+      "gripper_qpos_right": {
+        "dtype": "float64",
+        "frame": "gripper_finger_joint",
+        "shape": [],
+        "units": "m"
+      },
+      "object_pos": {
+        "dtype": "float64",
+        "frame": "robosuite_world",
+        "shape": [
+          3
+        ],
+        "units": "m"
+      },
+      "object_quat": {
+        "dtype": "float64",
+        "frame": "robosuite_world",
+        "shape": [
+          4
+        ],
+        "units": "unit quaternion (x, y, z, w)"
+      },
+      "object_to_eef_pos": {
+        "dtype": "float64",
+        "frame": "robosuite_object_relative_to_eef",
+        "shape": [
+          3
+        ],
+        "units": "m"
+      }
+    }
+  },
+  "outcome": {
+    "length": 20,
+    "native": {
+      "first_success_step": null,
+      "guided_collision": false,
+      "max_reward": 0.0,
+      "obstacle_pos": [
+        0.00511,
+        -0.12368,
+        0.97368
+      ],
+      "simulator_success_steps": 0,
+      "unguided_max_reward": 1.0
+    },
+    "native_success": false,
+    "reason": "max_steps",
+    "terminated": false,
+    "truncated": true
+  },
+  "policy": {
+    "checkpoint_id": "Robomimic/checkpoint/Robust_critic_can_latest_checkpoint.pth,Robomimic/checkpoint/Robust_critic_lift_latest_checkpoint.pth,Robomimic/checkpoint/Robust_critic_square_latest_checkpoint.pth,Robomimic/checkpoint/can_state_1200_ep_si_abs.ckpt,Robomimic/checkpoint/lift_state_1200_ep_si_abs.ckpt,Robomimic/checkpoint/square_state_1200_ep_si_abs.ckpt",
+    "checkpoint_sha256": "ba978c5910cc77669a1f4650e0dd94631698eb02d04b793ff95de10c536ff904",
+    "name": "robomimic/ccg"
+  },
+  "provenance": {
+    "command": "packs/robomimic/tools/build_fixtures.py",
+    "created_at": "2026-01-01T00:00:00Z",
+    "git_commit": "fixture",
+    "tool_version": "fixture"
+  },
+  "reset_state_fingerprint": "d204cac4f1e9af0b3b5f8b0ac6203d1f746a276ed31c4b8c00524f3a8fe6275a",
+  "resolved_config": {
+    "path": "resolved_config.json",
+    "sha256": "02e311ff5417bc4b58db64afdc0dbc156b3ef516baf73c061454e9a002d9180d"
+  },
+  "schema_version": "0.1",
+  "seed": 1,
+  "simulator": {
+    "name": "robosuite",
+    "version": "1.5.2"
+  },
+  "source_episode_id": "can__seed1",
+  "split": null,
+  "split_source": "none",
+  "synthetic": true,
+  "task": "robomimic",
+  "timebase": {
+    "dt": 0.05,
+    "mode": "fixed_dt",
+    "unit": "s"
+  }
+}

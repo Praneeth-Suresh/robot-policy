@@ -1,0 +1,48 @@
+{
+  "comparison": {
+    "name": "seeded_regression",
+    "sha256": "0bf36ee79945d2f7b0d052ae59cae34767a59f955ff5ce1e182fa8aed4103419"
+  },
+  "episodes": [
+    {
+      "condition": "can",
+      "episode_id": "can__seed0",
+      "seed": 0
+    },
+    {
+      "condition": "can",
+      "episode_id": "can__seed1",
+      "seed": 1
+    },
+    {
+      "condition": "can",
+      "episode_id": "can__seed2",
+      "seed": 2
+    },
+    {
+      "condition": "can",
+      "episode_id": "can__seed3",
+      "seed": 3
+    }
+  ],
+  "policy": {
+    "checkpoint_id": "Robomimic/checkpoint/Robust_critic_can_latest_checkpoint.pth,Robomimic/checkpoint/Robust_critic_lift_latest_checkpoint.pth,Robomimic/checkpoint/Robust_critic_square_latest_checkpoint.pth,Robomimic/checkpoint/can_state_1200_ep_si_abs.ckpt,Robomimic/checkpoint/lift_state_1200_ep_si_abs.ckpt,Robomimic/checkpoint/square_state_1200_ep_si_abs.ckpt",
+    "checkpoint_sha256": "ba978c5910cc77669a1f4650e0dd94631698eb02d04b793ff95de10c536ff904",
+    "name": "robomimic/ccg"
+  },
+  "provenance": {
+    "command": "packs/robomimic/tools/build_fixtures.py",
+    "created_at": "2026-01-01T00:00:00Z",
+    "git_commit": "fixture",
+    "tool_version": "fixture"
+  },
+  "run_id": "seeded_regression__candidate",
+  "schema_version": "0.1",
+  "simulator": {
+    "name": "robosuite",
+    "version": "1.5.2"
+  },
+  "synthetic": true,
+  "task": "robomimic",
+  "variant": "candidate"
+}

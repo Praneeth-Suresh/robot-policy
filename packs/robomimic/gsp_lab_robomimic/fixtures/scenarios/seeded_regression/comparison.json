@@ -1,0 +1,28 @@
+{
+  "intended_differences": [
+    "policy"
+  ],
+  "matrix": {
+    "conditions": [
+      "can"
+    ],
+    "seeds": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  "name": "seeded_regression",
+  "schema_version": "0.1",
+  "simulator_version": "1.5.2",
+  "task": "robomimic",
+  "variants": {
+    "baseline": {
+      "policy": "robomimic/steg"
+    },
+    "candidate": {
+      "policy": "robomimic/ccg"
+    }
+  }
+}
