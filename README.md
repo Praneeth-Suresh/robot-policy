@@ -100,7 +100,7 @@ This is a real run on a CPU, not a fixture. It compares `pusht/dp` with its guid
 $ gsp lab policies
 NAME             STATUS        PIN                                  PAPER
 pusht/ccg        runnable      ckpt e3b722c9a874 cfg 2b379ece6455   Streaming Flow Policy (Jiang, Ancha et al., CoRL 2025, arXiv:2505.21851); Stochastic interpolants (Albergo, Boffi, Vanden-Eijnden, arXiv:2303.08797); CCG: repo-specific method
-pusht/dp         runnable      ckpt 9465fccdb6e2 cfg 56dbb9a4df2f   Diffusion Policy (Chi et al., RSS 2023, arXiv:2303.04137)
+pusht/dp         runnable      ckpt 9465fccdb6e2 cfg 3c404bf196e4   Diffusion Policy (Chi et al., RSS 2023, arXiv:2303.04137)
 pusht/flow       runnable      ckpt 6c39a99056c3 cfg 5ca8d94aa97c   Flow matching policy as implemented in this repo; see Streaming Flow Policy (arXiv:2505.21851)
 pusht/naive      runnable      ckpt e3b722c9a874 cfg 7396e50e59e9   Streaming Flow Policy (Jiang, Ancha et al., CoRL 2025, arXiv:2505.21851); Stochastic interpolants (Albergo, Boffi, Vanden-Eijnden, arXiv:2303.08797)
 pusht/steg       runnable      ckpt e3b722c9a874 cfg c450a49e8e3d   Streaming Flow Policy (Jiang, Ancha et al., CoRL 2025, arXiv:2505.21851); Stochastic interpolants (Albergo, Boffi, Vanden-Eijnden, arXiv:2303.08797); STEG: repo-specific method
@@ -240,7 +240,7 @@ gsp lab policies
 ```text
 NAME             STATUS        PIN
 pusht/ccg        runnable      ckpt e3b722c9a874 cfg 2b379ece6455
-pusht/dp         runnable      ckpt 9465fccdb6e2 cfg 56dbb9a4df2f
+pusht/dp         runnable      ckpt 9465fccdb6e2 cfg 3c404bf196e4
 pusht/flow       runnable      ckpt 6c39a99056c3 cfg 5ca8d94aa97c
 pusht/naive      runnable      ckpt e3b722c9a874 cfg 7396e50e59e9
 pusht/steg       runnable      ckpt e3b722c9a874 cfg c450a49e8e3d
@@ -437,7 +437,7 @@ gsp lab tasks list
 
 ```text
 NAME   DISTRIBUTION                   CONTRACT  STATUS  POLICIES  CONDITIONS
-pusht  guided-streaming-policy 0.2.0  1         ready   5         static, dynamic
+pusht  guided-streaming-policy 0.2.0  1         ready   5         static, dynamic, ice, cog_shift, sticky, heavy
 ```
 
 - **Exit codes:** 0 listed; 3 usage error.
@@ -606,7 +606,7 @@ gsp lab demo --task rail --out out/rail-demo
 
 ```text
 NAME   DISTRIBUTION                   CONTRACT  STATUS  POLICIES  CONDITIONS
-pusht  guided-streaming-policy 0.2.0  1         ready   5         static, dynamic
+pusht  guided-streaming-policy 0.2.0  1         ready   5         static, dynamic, ice, cog_shift, sticky, heavy
 rail   gsp-lab-rail 0.1.0             1         ready   3         nominal, close_wall
 ```
 
@@ -788,10 +788,15 @@ Both configs are JSON files (the standard library has no YAML parser and the def
 | --- | --- |
 | `min_completed_pairs`, `max_missing_pairs`, `max_incompatible_pairs` | Coverage limits; exceeding them gives exit 2 |
 | `rules[].id` | Unique rule name used in `gate.json` and the report |
-| `rules[].metric` | `native_success_rate` or `obstacle_separation_min` |
+| `rules[].metric` | `native_success_rate`, `obstacle_separation_min` or `episode_metric` |
 | `rules[].required` | Required rules decide the exit code. Non-required rules are reported only |
 | `native_success_rate`: `compare`, `threshold`, `units` | `compare` is `candidate_minus_baseline`. The rule passes when the delta is at least `threshold`, so a negative threshold tolerates a drop of at most that size. Native success is copied from the simulator's runner and never recomputed |
 | `obstacle_separation_min`: `signal`, `units`, `threshold`, `tolerance`, `min_coverage` | Judged on every completed pair's candidate episode. `units` must equal the obstacle geometry's units in the manifests. The result per episode is `pass`, `fail` or `unknown`; a rule fails when any episode fails, else is unknown when any is unknown |
+| `episode_metric`: `name`, `aggregate`, `direction`, `threshold`, `units`, `min_coverage`, optional `subset` | Scores a per-episode number the task pack stored in `outcome.native[name]` (booleans count as 0/1). `aggregate` is `rate`, `mean`, `max` or `min`; `direction` `max` passes when the value is at most `threshold`, `min` when at least. `subset` names a boolean in `outcome.native`; only episodes where it is true are scored, which scores ambiguous episodes separately. When fewer than `min_coverage` of the scored candidate episodes report the metric the rule is `unknown`; a missing metric is never imputed |
+
+**Episode metrics the Push-T pack records.** `min_clearance`, `collision_proxy`, `steps_below_clearance`, `time_below_clearance`, `reaction_steps` and `violation_free_success` are derived by `guided_streaming_policy.lab.metrics.derived_metrics` from the executed action target, so they are distance proxies, not contact measurements (the research scripts' obstacle is virtual). `reaction_steps` counts steps from the first step closer than twice the collision distance to the first step at which the distance grows. Other metrics, for example `damage`, `impact_speed`, `peak_impulse`, `probe_actions`, `compute_seconds`, `recoverable`, `abstained` or `ask_cost`, are written by the task pack that can measure them; the gate scores whatever is present. An `abstained` or `ask` episode is an ordinary episode with its own flag and cost, so a rule with `subset` can require abstention on ambiguous episodes. `paired_bootstrap_ci(deltas, clusters)` in `guided_streaming_policy.lab.metrics` gives a percentile interval of paired differences, resampling whole contexts.
+
+**Requirement packs (implicit constraints with a frozen spec).** For requirements the instruction does not state ("push the T, but stay out of the keep-out zone when it is marked fragile"), `guided_streaming_policy.lab.requirements` reads a spec with an instruction, deterministic contexts and an acceptable outcome written as `episode_metric` rules. `freeze(path)` records the file's SHA-256 beside it before any policy runs and refuses to replace a different digest; `verify(path, expected=...)` raises when the spec was edited afterwards, and `gate_document(spec)` compiles the rules into a gate config. `contexts(spec)` draws each seed's attributes (for example `fragile`) from that seed, so the task pack stores them in `outcome.native` and the rules score them with `subset`. See `docs/lab/examples/fragile_keepout.json`. `guided_streaming_policy.lab.metrics.slosh_metrics` adds a reduced damped-pendulum slosh proxy (`slosh_peak_angle`, `slosh_spill`) for acceleration-sensitive requirements such as carrying a full cup. It is a proxy, not a fluid simulation.
 
 Verdict order: invalid input or coverage beyond the limits gives exit 2; a required rule that is `unknown` gives exit 2; a required rule that fails gives exit 1; otherwise exit 0.
 
@@ -824,7 +829,7 @@ Verdict order: invalid input or coverage beyond the limits gives exit 2; a requi
 | `incompatible pairs 2 exceed maximum 0`, `missing pairs 2 exceed maximum 0`, `completed pairs 3 below minimum 5` (gate) | Coverage is below what the gate config requires | Fix the runs. Raise the limits only in a reviewed gate-config change. |
 | `insufficient evidence: separation_proxy: signal action_executed.target was not collected` (gate) | The traces lack the signal the rule needs | Record the signal, or change the rule in a reviewed config. The gate never guesses. |
 | `fixtures not found for task 'x'` (demo) | The task pack ships no usable synthetic fixture set | Reinstall the pack, or run `gsp lab tasks check x` to see which fixture case is missing. |
-| `Unknown condition 'x'; supported: static, dynamic` (run, compare, gate) | The comparison config names a condition the task pack does not declare | Use one of the listed names, or see `gsp lab tasks list --verbose`. |
+| `Unknown condition 'x'; supported: static, dynamic, ice, ...` (run, compare, gate) | The comparison config names a condition the task pack does not declare | Use one of the listed names, or see `gsp lab tasks list --verbose`. |
 | `Condition 'dynamic' cannot run through gsp lab run: ...` | The pack declares the condition but has no run hook for it yet | Run it with the research scripts, or choose a runnable condition. |
 | `broken: <reason>` in `gsp lab tasks list`, or `Cannot load task 'x': ...` | The pack failed to import or construct. Other packs and commands are unaffected | Fix the pack, or `pip uninstall` it. The reason is the pack's own error. |
 | `task 'x' implements contract version 2; this lab requires version 1` | The pack was written for another contract version | Update the pack, or install the matching lab version. |
@@ -855,6 +860,7 @@ Verdict order: invalid input or coverage beyond the limits gives exit 2; a requi
 | [Decisions](docs/lab/decisions.md) | Assumptions, alternatives, brand rationale, removal manifest |
 | [Robomimic task pack](docs/lab/robomimic.md) | What the Robomimic scripts really do, with source references; the pack's decisions, gate configuration and limitations |
 | [Adding a simulator](docs/lab/adding-a-task.md) | The task-pack contract, the two ways to ship a pack, the steps and exit checks, and the Robomimic risks |
+| [Push-T notes](docs/push-t-notes.md) | Physics semantics, CPU-only install, download hosts, guidance caveats, sampler results |
 | [Brand guide](docs/brand/BRAND.md) | Name, logo, colour and type rules |
 
 ## Reproducibility, limits and attribution

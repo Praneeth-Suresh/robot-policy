@@ -131,3 +131,5 @@ Each image comes from this run. The README shows them with the same text pasted 
 ## Verified in simulation versus fixture only
 
 Everything on this page is verified in simulation. The offline demo and the gate cases for missing signals, mismatched resets, missing pairs and truncated trials are fixture only: see [limitations](limitations.md).
+
+> **Pin note.** `pusht/dp` gained the tunables `sampler` and `num_inference_steps` after these runs, so its resolved-config pin is now `3c404bf196e4232e95032693185da4582e19d6ac0da89bee29b59e49ee004531`. The defaults reproduce the behaviour recorded above; only the hash of the resolved settings changed. Runs recorded before the change carry the old hash and compare as `pin changed`.

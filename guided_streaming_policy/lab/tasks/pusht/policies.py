@@ -88,6 +88,17 @@ POLICIES: tuple[PolicySpec, ...] = (
                 "Gradient norm limit; run_gconv_a_dp_inference default 1.0 "
                 "in Push-T/inference/static/inference_dp_gconva.py.",
             ),
+            TunableSpec(
+                "sampler",
+                "ddpm",
+                "Reverse process, ddpm or ddim; DDIM is faster but weaker (see "
+                "docs/push-t-notes.md). Runs that differ here are flagged by compare.",
+            ),
+            TunableSpec(
+                "num_inference_steps",
+                100,
+                "Denoising steps; 100 is the validated DDPM setting.",
+            ),
         ),
     ),
     PolicySpec(

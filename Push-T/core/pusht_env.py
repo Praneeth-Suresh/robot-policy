@@ -1,4 +1,5 @@
 import collections
+import copy
 from typing import Sequence, Tuple
 
 import cv2
@@ -198,13 +199,51 @@ def pymunk_to_shapely(body, shapes):
     geom = sg.MultiPolygon(geoms)
     return geom
 
+def _undamped_velocity(body, gravity, damping, dt):
+    pymunk.Body.update_velocity(body, gravity, 1.0, dt)
+
+
 class PushTEnv(gym.Env):
+    """Push-T simulator (pymunk). Coordinates are env units, 0-512.
+
+    Physics semantics that are easy to get wrong:
+
+    * ``damping=None`` leaves ``space.damping = 0``. In pymunk that means each
+      body keeps 0% of its velocity per second, so the block stops the instant
+      it is released: the benchmark is quasi-static. ``damping=0.9`` gives an
+      icy floor on which the pinned policies collapse.
+    * The T's default ``center_of_gravity`` is already ``(0, 45)``, so
+      ``block_cog=(0, 45)`` changes nothing. Use e.g. ``(0, 15)`` or ``(25, 45)``.
+    * The agent is a KINEMATIC body tracked by a PD target with unlimited force,
+      so block mass barely affects outcomes.
+    * ``contact_friction=None`` (default) keeps every shape at pymunk's default
+      friction of 0.0, which the pinned checkpoints depend on. Pass a float to
+      set ``Shape.friction`` on the agent and block explicitly.
+    * ``agent_force_limit`` / ``agent_max_speed`` / ``agent_mass`` (all ``None``
+      by default) replace the kinematic pusher by a DYNAMIC body driven by a
+      force-capped PD controller. With all three ``None`` the pusher and every
+      pinned result are unchanged.
+    * ``goal_pose=(x, y, theta)`` moves the goal (default (256, 256, pi/4)). The pinned
+      policies condition only on agent and block pose, so another goal is out of support.
+    * ``obstacle=(x, y, radius)`` adds a physical keep-out disc. ``info`` then
+      carries ``obstacle_contact`` (agent and block contact counts this step).
+
+    ``info`` also reports ``block_vel`` and ``block_angvel``, and ``contacts``:
+    a list of ``{"pair": (name, name), "normal": (nx, ny), "point": (x, y)}``
+    for the last control step. Use ``get_state()`` / ``set_state()`` / ``clone()``
+    for simulator-in-the-loop planning; they include velocities.
+    """
+    AGENT_RADIUS = 15  # env units
     metadata = {"render.modes": ["human", "rgb_array"], "video.frames_per_second": 10}
     reward_range = (0., 1.)
 
     def __init__(self,
             legacy=False,
             block_cog=None, damping=None,
+            contact_friction=None,
+            block_mass=None, restitution=None,
+            agent_force_limit=None, agent_max_speed=None, agent_mass=None,
+            obstacle=None, goal_pose=None,
             render_action=True,
             render_size=256,  # was previously 96
             reset_to_state=None
@@ -238,6 +277,15 @@ class PushTEnv(gym.Env):
 
         self.block_cog = block_cog
         self.damping = damping
+        self.contact_friction = contact_friction
+        self.block_mass = block_mass
+        self.restitution = restitution
+        self.agent_force_limit = agent_force_limit
+        self.agent_max_speed = agent_max_speed
+        self.agent_mass = agent_mass
+        # (x, y, radius) in env units, or None. A physical disc (see _setup).
+        self.goal_pose_override = None if goal_pose is None else np.asarray(goal_pose, dtype=float)
+        self.obstacle_spec = None if obstacle is None else tuple(float(v) for v in obstacle)
         self.render_action = render_action
 
         """
@@ -260,10 +308,7 @@ class PushTEnv(gym.Env):
     def reset(self):
         seed = self._seed
         self._setup()
-        if self.block_cog is not None:
-            self.block.center_of_gravity = self.block_cog
-        if self.damping is not None:
-            self.space.damping = self.damping
+        self._apply_config()
 
         # use legacy RandomState for compatiblity
         state = self.reset_to_state
@@ -280,20 +325,44 @@ class PushTEnv(gym.Env):
         info = self._get_info()
         return obs, info
 
+    def _apply_config(self):
+        if self.block_cog is not None:
+            self.block.center_of_gravity = self.block_cog
+        if self.damping is not None:
+            self.space.damping = self.damping
+        if self.block_mass is not None:
+            scale = float(self.block_mass) / self.block.mass
+            self.block.moment = self.block.moment * scale
+            self.block.mass = float(self.block_mass)
+        if self.restitution is not None:
+            for shape in (*self.agent.shapes, *self.block.shapes):
+                shape.elasticity = float(self.restitution)
+
     def step(self, action):
         dt = 1.0 / self.sim_hz
         self.n_contact_points = 0
+        self._contacts = []
+        self._obstacle_contact = {'agent': 0, 'block': 0}
         n_steps = self.sim_hz // self.control_hz
         if action is not None:
             self.latest_action = action
             for i in range(n_steps):
                 # Step PD control.
                 # self.agent.velocity = self.k_p * (act - self.agent.position)    # P control works too.
-                acceleration = self.k_p * (action - self.agent.position) + self.k_v * (Vec2d(0, 0) - self.agent.velocity)
-                self.agent.velocity += acceleration * dt
+                if self._dynamic_agent:
+                    self._apply_agent_force(action)
+                else:
+                    acceleration = self.k_p * (action - self.agent.position) + self.k_v * (Vec2d(0, 0) - self.agent.velocity)
+                    self.agent.velocity += acceleration * dt
 
                 # Step physics.
                 self.space.step(dt)
+                if self._dynamic_agent:
+                    self._cap_agent_speed()
+                if self.obstacle is not None:
+                    gap = np.linalg.norm(np.array(self.agent.position) - np.array(self.obstacle.position))
+                    if gap < self.AGENT_RADIUS + self.obstacle_spec[2]:
+                        self._obstacle_contact['agent'] += 1
 
         # compute reward
         goal_body = self._get_goal_pose_body(self.goal_pose)
@@ -303,6 +372,7 @@ class PushTEnv(gym.Env):
         intersection_area = goal_geom.intersection(block_geom).area
         goal_area = goal_geom.area
         coverage = intersection_area / goal_area
+        self.coverage = float(coverage)
         reward = np.clip(coverage / self.success_threshold, 0, 1)
         done = coverage > self.success_threshold
         terminated = done
@@ -352,7 +422,14 @@ class PushTEnv(gym.Env):
             'vel_agent': np.array(self.agent.velocity),
             'block_pose': np.array(list(self.block.position) + [self.block.angle]),
             'goal_pose': self.goal_pose,
-            'n_contacts': n_contact_points_per_step}
+            'n_contacts': n_contact_points_per_step,
+            'coverage': getattr(self, 'coverage', None),
+            'block_vel': np.array(self.block.velocity),
+            'block_angvel': float(self.block.angular_velocity),
+            'contacts': list(self._contacts)}
+        if self.obstacle is not None:
+            info['obstacle_contact'] = dict(self._obstacle_contact)
+            info['obstacle_pose'] = np.array([*self.obstacle.position, self.obstacle_spec[2]])
         return info
 
     def _render_frame(self, mode):
@@ -414,8 +491,90 @@ class PushTEnv(gym.Env):
         self._seed = seed
         self.np_random = np.random.default_rng(seed)
 
+    def _shape_name(self, shape):
+        if shape.body is self.agent:
+            return 'agent'
+        if shape.body is self.block:
+            return 'block'
+        if self.obstacle is not None and shape.body is self.obstacle:
+            return 'obstacle'
+        return 'wall'
+
     def _handle_collision(self, arbiter, space, data):
-        self.n_contact_points += len(arbiter.contact_point_set.points)
+        points = arbiter.contact_point_set.points
+        self.n_contact_points += len(points)
+        pair = tuple(self._shape_name(shape) for shape in arbiter.shapes)
+        normal = tuple(arbiter.contact_point_set.normal)
+        for point in points:
+            self._contacts.append({'pair': pair, 'normal': normal,
+                                   'point': tuple(point.point_a)})
+
+    def _handle_obstacle_collision(self, arbiter, space, data):
+        # The agent is counted geometrically in step(): pymunk never collides a
+        # kinematic body with another kinematic body, so the callback sees only the block.
+        for shape in arbiter.shapes:
+            if self._shape_name(shape) == 'block':
+                self._obstacle_contact['block'] += 1
+
+    def _apply_agent_force(self, action):
+        err = np.asarray(action, dtype=float) - np.array(self.agent.position)
+        vel = np.array(self.agent.velocity)
+        force = self.agent.mass * (self.k_p * err - self.k_v * vel)
+        if self.agent_force_limit is not None:
+            norm = float(np.linalg.norm(force))
+            if norm > self.agent_force_limit:
+                force = force * (self.agent_force_limit / norm)
+        self.agent.force = tuple(force)
+
+    def _cap_agent_speed(self):
+        if self.agent_max_speed is None:
+            return
+        vel = np.array(self.agent.velocity)
+        speed = float(np.linalg.norm(vel))
+        if speed > self.agent_max_speed:
+            self.agent.velocity = tuple(vel * (self.agent_max_speed / speed))
+
+    def set_obstacle_position(self, xy):
+        """Move the obstacle disc (kinematic); a no-op without ``obstacle``."""
+        if self.obstacle is not None:
+            self.obstacle.position = tuple(float(v) for v in xy)
+
+    # ---- state access (includes velocities) ----
+    def get_state(self):
+        state = {
+            'agent_pos': tuple(self.agent.position), 'agent_vel': tuple(self.agent.velocity),
+            'block_pos': tuple(self.block.position), 'block_angle': float(self.block.angle),
+            'block_vel': tuple(self.block.velocity),
+            'block_angvel': float(self.block.angular_velocity)}
+        if self.obstacle is not None:
+            state['obstacle_pos'] = tuple(self.obstacle.position)
+        return state
+
+    def set_state(self, state):
+        """Restore a ``get_state()`` dict exactly (no physics step is taken)."""
+        self.agent.position = state['agent_pos']
+        self.agent.velocity = state['agent_vel']
+        self.block.angle = state['block_angle']
+        self.block.position = state['block_pos']
+        self.block.velocity = state['block_vel']
+        self.block.angular_velocity = state['block_angvel']
+        if 'obstacle_pos' in state and self.obstacle is not None:
+            self.obstacle.position = state['obstacle_pos']
+
+    def clone(self):
+        """Independent copy of the simulator, velocities included.
+
+        Do not use ``copy.deepcopy(env)``: pymunk restores a body's position
+        before its centre of gravity, so a copied block is displaced by the CoG
+        offset (45 env units by default) on its first step. ``clone`` rebuilds
+        the space from the same configuration and restores ``get_state()``.
+        """
+        twin = copy.copy(self)
+        twin._setup()
+        twin._apply_config()
+        twin.set_state(self.get_state())
+        twin.latest_action = self.latest_action
+        return twin
 
     def _set_state(self, state):
         if isinstance(state, np.ndarray):
@@ -476,13 +635,34 @@ class PushTEnv(gym.Env):
         self.space.add(*walls)
 
         # Add agent, block, and goal zone.
-        self.agent = self.add_circle((256, 400), 15)
+        self._dynamic_agent = any(
+            v is not None for v in (self.agent_force_limit, self.agent_max_speed, self.agent_mass))
+        self.agent = self.add_circle((256, 400), 15, dynamic=self._dynamic_agent)
         self.block = self.add_tee((256, 300), 0)
+        if self.contact_friction is not None:
+            # friction lives on Shapes in pymunk, not on Bodies
+            for shape in (*self.agent.shapes, *self.block.shapes):
+                shape.friction = float(self.contact_friction)
         self.goal_color = pygame.Color('LightGreen')
         self.goal_pose = np.array([256,256,np.pi/4])  # x, y, theta (in radians)
+        if self.goal_pose_override is not None:
+            self.goal_pose = self.goal_pose_override.copy()
+
+        self._contacts = []
+        self._obstacle_contact = {'agent': 0, 'block': 0}
+        self.obstacle = None
+        if self.obstacle_spec is not None:
+            x, y, radius = self.obstacle_spec
+            self.obstacle = pymunk.Body(body_type=pymunk.Body.KINEMATIC)
+            self.obstacle.position = (x, y)
+            disc = pymunk.Circle(self.obstacle, radius)
+            disc.collision_type = 2
+            disc.color = pygame.Color('IndianRed')
+            self.space.add(self.obstacle, disc)
 
         # Add collision handling
         self.space.on_collision(0, 0, post_solve=self._handle_collision)
+        self.space.on_collision(0, 2, post_solve=self._handle_obstacle_collision)
 
         self.n_contact_points = 0
         self.max_score = 50 * 100
@@ -493,10 +673,16 @@ class PushTEnv(gym.Env):
         shape.color = pygame.Color('LightGray')    # https://htmlcolorcodes.com/color-names
         return shape
 
-    def add_circle(self, position, radius):
-        body = pymunk.Body(body_type=pymunk.Body.KINEMATIC)
+    def add_circle(self, position, radius, dynamic=False):
+        if dynamic:
+            mass = 1.0 if self.agent_mass is None else float(self.agent_mass)
+            body = pymunk.Body(mass, float('inf'))  # no rotation
+            # space.damping is 0 by default (quasi-static); a dynamic pusher must
+            # not be damped to rest every step, as the kinematic one never is.
+            body.velocity_func = _undamped_velocity
+        else:
+            body = pymunk.Body(body_type=pymunk.Body.KINEMATIC)
         body.position = position
-        body.friction = 1
         shape = pymunk.Circle(body, radius)
         shape.color = pygame.Color('RoyalBlue')
         self.space.add(body, shape)
@@ -535,6 +721,5 @@ class PushTEnv(gym.Env):
         body.center_of_gravity = (shape1.center_of_gravity + shape2.center_of_gravity) / 2
         body.position = position
         body.angle = angle
-        body.friction = 1
         self.space.add(body, shape1, shape2)
         return body

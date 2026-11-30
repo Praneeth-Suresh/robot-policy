@@ -129,7 +129,7 @@ class RunnerHookTests(unittest.TestCase):
         self.assertEqual(Path.cwd(), cwd)
         self.assertIs(self.module.env, self.original)
         self.assertEqual(record.steps[0]["action_executed"]["target"], [2.0, 2.0])
-        self.assertEqual(set(record.native), _NATIVE_KEYS)
+        self.assertTrue(_NATIVE_KEYS <= set(record.native))  # plus derived distance-proxy metrics
         self.assertTrue(record.native_success)
         self.assertTrue(record.terminated)
         self.assertFalse(record.truncated)
@@ -160,7 +160,8 @@ class RunnerHookTests(unittest.TestCase):
     def test_adapter_delegates_and_only_runs_the_static_condition(self) -> None:
         task = PushTTask(_ROOT)
         self.assertEqual([(c.name, c.runnable) for c in task.conditions()],
-                         [("static", True), ("dynamic", False)])
+                         [("static", True), ("dynamic", False), ("ice", True),
+                          ("cog_shift", True), ("sticky", True), ("heavy", True)])
         with patch.object(runner, "run_pusht_trial") as run:
             self.assertIs(task.run_trial(self.request), run.return_value)
         run.assert_called_once_with(self.request, _ROOT)
@@ -215,7 +216,7 @@ class RealTrialTests(unittest.TestCase):
             "pusht/naive", {"max_guidance_scale": 6.0}, "static", 0))
         self.assertGreater(len(record.steps), 0)
         self.assertLessEqual(len(record.steps), runner.MAX_STEPS)
-        self.assertEqual(set(record.native), _NATIVE_KEYS)
+        self.assertTrue(_NATIVE_KEYS <= set(record.native))  # plus derived distance-proxy metrics
         self.assertIsNotNone(record.reset_state_fingerprint)
         obstacle = record.geometry["obstacles"][0]["position"]
         minimum = min(math.dist(step["action_executed"]["target"], obstacle)

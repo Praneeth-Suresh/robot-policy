@@ -105,6 +105,70 @@
               "min_coverage"
             ],
             "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Reads outcome.native[name] of every candidate episode (booleans count as 0/1), optionally only episodes where outcome.native[subset] is true, and aggregates them (rate, mean, max or min). direction max passes iff the value <= threshold; direction min passes iff value >= threshold. Fewer than min_coverage of the episodes reporting the metric means unknown. Baseline values are reported only.",
+            "properties": {
+              "aggregate": {
+                "enum": [
+                  "rate",
+                  "mean",
+                  "max",
+                  "min"
+                ]
+              },
+              "direction": {
+                "enum": [
+                  "max",
+                  "min"
+                ]
+              },
+              "id": {
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "metric": {
+                "const": "episode_metric"
+              },
+              "min_coverage": {
+                "exclusiveMinimum": 0,
+                "maximum": 1,
+                "type": "number"
+              },
+              "name": {
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "subset": {
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "threshold": {
+                "type": "number"
+              },
+              "units": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "metric",
+              "units",
+              "threshold",
+              "required",
+              "name",
+              "aggregate",
+              "direction",
+              "min_coverage"
+            ],
+            "type": "object"
           }
         ]
       },

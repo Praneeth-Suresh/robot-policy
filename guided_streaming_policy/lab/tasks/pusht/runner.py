@@ -18,6 +18,7 @@ from types import ModuleType
 from typing import Any
 
 from guided_streaming_policy.lab import adapters, schema
+from guided_streaming_policy.lab.metrics import derived_metrics
 from guided_streaming_policy.lab.tasks.base import TrialCrashed, TrialRecord, TrialRequest
 
 __all__ = [
@@ -28,6 +29,7 @@ __all__ = [
 STATIC_OBSTACLE_NORM = (-0.3, -0.5)  # Push-T/run_trial.py, static fixed_obstacle_pos.
 MAX_STEPS = 250  # Push-T/inference/static/inference_*.py, run_episode max_steps.
 OBSTACLE_RADIUS_PX = 15.36  # Same runners: TRAIN_NORM_R (0.06) * 256 px.
+_CONTROL_DT_SECONDS = 0.1  # Push-T/core/pusht_env.py, control_hz=10.
 _WINDOW_SIZE_PX = 512  # Push-T/core/pusht_env.py, window_size.
 _TEE_SCALE_PX = 30  # Push-T/core/pusht_env.py, add_tee(scale=30).
 _TEE_LENGTH = 4  # Push-T/core/pusht_env.py, add_tee length.
@@ -115,6 +117,27 @@ def _working_directory(root: Path) -> Iterator[None]:
         os.chdir(previous)
 
 
+@contextmanager
+def _physics(module: ModuleType, condition: str) -> Iterator[None]:
+    """Apply a named physics condition to the research env for one trial, then restore it."""
+    if condition == "static":
+        yield
+        return
+    # Push-T is on sys.path inside _working_directory
+    named_physics = importlib.import_module("core.physics").named_physics
+
+    env = module.env
+    values = named_physics(condition)
+    previous = {key: getattr(env, key) for key in values}
+    try:
+        for key, value in values.items():
+            setattr(env, key, value)
+        yield
+    finally:
+        for key, value in previous.items():
+            setattr(env, key, value)
+
+
 def _block_shapes() -> list[list[list[float]]]:
     # Copied from Push-T/core/pusht_env.py add_tee, in the body frame.
     scale = float(_TEE_SCALE_PX)
@@ -166,6 +189,18 @@ def _invoke(
         vars(module)["env"] = original
 
 
+def _derived(
+    segment: _Segment, geometry: dict[str, Any] | None, success: bool,
+) -> dict[str, float | bool]:
+    """Distance-proxy metrics for episode_metric gate rules; no physical contact is measured."""
+    if geometry is None:
+        return {}
+    clearance = 2 * OBSTACLE_RADIUS_PX  # the runners' native collision distance, 30.72 px
+    return derived_metrics(
+        segment.steps, geometry, signal="action_executed.target", clearance=clearance,
+        dt=_CONTROL_DT_SECONDS, threat_distance=2 * clearance, native_success=success)
+
+
 def _record(
     segment: _Segment, geometry: dict[str, Any] | None, metrics: dict[str, Any] | None,
 ) -> TrialRecord:
@@ -177,6 +212,7 @@ def _record(
         "guided_collision": bool(metrics["guided_collision"]),
         "guided_reward": float(metrics["guided_reward"]),
         "guided_min_dist": float(metrics["guided_min_dist"]),
+        **_derived(segment, geometry, bool(metrics["guided_success"])),
     }
     return TrialRecord(
         tuple(segment.steps), reset_fingerprint(segment.reset_obs),
@@ -206,7 +242,8 @@ def run_pusht_trial(request: TrialRequest, root: Path) -> TrialRecord:
             module = importlib.import_module(module_name)
             recorder = RecordingEnv(module.env, float(adapter.timebase()["dt"]))
             geometry = _geometry(module)
-            metrics = _invoke(module, function_name, recorder, request)
+            with _physics(module, request.condition):
+                metrics = _invoke(module, function_name, recorder, request)
             if len(recorder.segments) <= _GUIDED_SEGMENT_INDEX:
                 raise ValueError("Runner recorded fewer than three successful resets")
             return _record(recorder.segments[_GUIDED_SEGMENT_INDEX], geometry, metrics)

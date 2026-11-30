@@ -27,11 +27,12 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(PushTTask().contract_version, CONTRACT_VERSION)
         self.assertEqual(FakeTask.contract_version, CONTRACT_VERSION)
 
-    def test_pusht_declares_static_and_dynamic_with_descriptions(self) -> None:
+    def test_pusht_declares_conditions_with_descriptions(self) -> None:
         specs = PushTTask().conditions()
-        self.assertEqual([spec.name for spec in specs], ["static", "dynamic"])
+        self.assertEqual([spec.name for spec in specs],
+                         ["static", "dynamic", "ice", "cog_shift", "sticky", "heavy"])
         self.assertTrue(all(isinstance(spec, ConditionSpec) and spec.description for spec in specs))
-        self.assertEqual([spec.runnable for spec in specs], [True, False])
+        self.assertEqual([spec.runnable for spec in specs], [True, False, True, True, True, True])
 
     def test_probe_and_policy_listing_import_no_heavy_package(self) -> None:
         result = subprocess.run(

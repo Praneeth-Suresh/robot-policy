@@ -31,7 +31,8 @@ class ListTests(unittest.TestCase):
         self.assertEqual(header.split(), ["NAME", "DISTRIBUTION", "CONTRACT", "STATUS",
                                           "POLICIES", "CONDITIONS"])
         self.assertEqual(row.split(), ["pusht", "guided-streaming-policy", "0.2.0", "1",
-                                       "ready", "5", "static,", "dynamic"])
+                                       "ready", "5", "static,", "dynamic,", "ice,", "cog_shift,",
+                                       "sticky,", "heavy"])
 
     def test_verbose_adds_each_condition_with_its_description(self) -> None:
         code, out, _ = _lab("tasks", "list", "--verbose")
