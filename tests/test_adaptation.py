@@ -20,6 +20,8 @@ from core import replay, symmetry, visits  # noqa: E402
 _CKPT = _ROOT / "Push-T/checkpoints/pusht_state_100ep_dp.ckpt"
 _ZARR = _ROOT / "Push-T/data/pusht_cchi_v7_replay.zarr.zip"
 _TORCH = importlib.util.find_spec("torch") is not None
+_HAVE_ENV = all(importlib.util.find_spec(m) for m in
+                ("pymunk", "pygame", "gym", "cv2", "shapely", "skimage"))
 _HAVE_ASSETS = _TORCH and _CKPT.is_file() and _ZARR.is_file()
 
 
@@ -34,6 +36,7 @@ class SymmetryTests(unittest.TestCase):
                                np.linalg.norm(rotated[0, :2] - rotated[0, 2:4]))
         self.assertTrue(np.allclose(symmetry.rotated_goal_pose(0), [256, 256, np.pi / 4]))
 
+    @unittest.skipUnless(_HAVE_ENV, "needs the pusht simulator extra")
     def test_physics_is_equivariant_under_quarter_turns(self) -> None:
         from core.pusht_env import PushTEnv
         for turns in (1, 2, 3):
