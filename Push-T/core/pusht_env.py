@@ -223,6 +223,8 @@ class PushTEnv(gym.Env):
       by default) replace the kinematic pusher by a DYNAMIC body driven by a
       force-capped PD controller. With all three ``None`` the pusher and every
       pinned result are unchanged.
+    * ``goal_pose=(x, y, theta)`` moves the goal (default (256, 256, pi/4)). The pinned
+      policies condition only on agent and block pose, so another goal is out of support.
     * ``obstacle=(x, y, radius)`` adds a physical keep-out disc. ``info`` then
       carries ``obstacle_contact`` (agent and block contact counts this step).
 
@@ -241,7 +243,7 @@ class PushTEnv(gym.Env):
             contact_friction=None,
             block_mass=None, restitution=None,
             agent_force_limit=None, agent_max_speed=None, agent_mass=None,
-            obstacle=None,
+            obstacle=None, goal_pose=None,
             render_action=True,
             render_size=256,  # was previously 96
             reset_to_state=None
@@ -282,6 +284,7 @@ class PushTEnv(gym.Env):
         self.agent_max_speed = agent_max_speed
         self.agent_mass = agent_mass
         # (x, y, radius) in env units, or None. A physical disc (see _setup).
+        self.goal_pose_override = None if goal_pose is None else np.asarray(goal_pose, dtype=float)
         self.obstacle_spec = None if obstacle is None else tuple(float(v) for v in obstacle)
         self.render_action = render_action
 
@@ -640,6 +643,8 @@ class PushTEnv(gym.Env):
                 shape.friction = float(self.contact_friction)
         self.goal_color = pygame.Color('LightGreen')
         self.goal_pose = np.array([256,256,np.pi/4])  # x, y, theta (in radians)
+        if self.goal_pose_override is not None:
+            self.goal_pose = self.goal_pose_override.copy()
 
         self._contacts = []
         self._obstacle_contact = {'agent': 0, 'block': 0}

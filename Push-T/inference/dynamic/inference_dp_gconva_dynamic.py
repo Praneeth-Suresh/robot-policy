@@ -9,7 +9,8 @@ from tqdm.auto import tqdm
 from diffusers.schedulers.scheduling_ddpm import DDPMScheduler
 
 from core.pusht_env import PushTEnv
-from core.obstacles import DynamicObstacleManager, COLLISION_THRESHOLD
+from core.scenario import scenario_baseline_traj
+from core.obstacles import DynamicObstacleManager, PhaseTracker, COLLISION_THRESHOLD
 from core.dataset import PushTDataset, normalize_data, unnormalize_data
 from core.models import ConditionalUnet1D
 
@@ -163,10 +164,16 @@ def run_clean_baseline(seed, max_steps=200):
         
     return np.array(trajectory)
 
-def run_guided_inference_visualized(obstacle_mode=0, start_obs_pos_norm=None, max_guidance_scale=0.3, seed=None):
+def run_guided_inference_visualized(obstacle_mode=0, start_obs_pos_norm=None, max_guidance_scale=0.3, seed=None,
+                                    obstacle_params=None, scenario=None, trigger=None):
+    # obstacle_params: DynamicObstacleManager keywords (sine_freq, chase_speed, ...);
+    # scenario: a core.scenario dict, which replaces the policy-dependent clean rollout;
+    # trigger: hold the obstacle until a task phase, e.g. {"contact": True}.
 
     baseline_traj = None
-    if obstacle_mode in [1, 2]: 
+    if scenario is not None:
+        baseline_traj = scenario_baseline_traj(scenario)
+    elif obstacle_mode in [1, 2]: 
         baseline_traj = run_clean_baseline(seed=seed, max_steps=200)
         if len(baseline_traj) < 10:
              print("Warning: Baseline trajectory too short.")
@@ -201,8 +208,11 @@ def run_guided_inference_visualized(obstacle_mode=0, start_obs_pos_norm=None, ma
         start_pos_norm=start_obs_pos_norm,
         baseline_traj=baseline_traj,
         vis_scale=vis_scale,
-        seed=seed 
+        seed=seed,
+        trigger=trigger,
+        **(obstacle_params or {}),
     )
+    phase = PhaseTracker(info)
 
     min_dist_to_obs = float('inf')
     episode_rewards = []
@@ -328,7 +338,7 @@ def run_guided_inference_visualized(obstacle_mode=0, start_obs_pos_norm=None, ma
         for i in range(exec_start_t, exec_end_t):
             a_real = a_traj_real[i]
             
-            obs_real_pos = obs_manager.update(step_idx, agent_pos_real=a_real)
+            obs_real_pos = obs_manager.update(step_idx, agent_pos_real=a_real, phase=phase.state)
             
             obs_norm = normalize_data(obs_real_pos, stats=stats['action'])
             obs_tensor_step = torch.tensor([obs_norm], device=device, dtype=torch.float32)
@@ -347,6 +357,7 @@ def run_guided_inference_visualized(obstacle_mode=0, start_obs_pos_norm=None, ma
             step_res = env.step(a_real)
             if len(step_res) == 4: obs, reward, done, info = step_res
             else: obs, reward, done, _, info = step_res 
+            phase.observe(info, reward)
             
             obs_deque.append(obs)
             episode_rewards.append(reward)
