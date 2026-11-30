@@ -129,7 +129,7 @@ class RunnerHookTests(unittest.TestCase):
         self.assertEqual(Path.cwd(), cwd)
         self.assertIs(self.module.env, self.original)
         self.assertEqual(record.steps[0]["action_executed"]["target"], [2.0, 2.0])
-        self.assertEqual(set(record.native), _NATIVE_KEYS)
+        self.assertTrue(_NATIVE_KEYS <= set(record.native))  # plus derived distance-proxy metrics
         self.assertTrue(record.native_success)
         self.assertTrue(record.terminated)
         self.assertFalse(record.truncated)
@@ -216,7 +216,7 @@ class RealTrialTests(unittest.TestCase):
             "pusht/naive", {"max_guidance_scale": 6.0}, "static", 0))
         self.assertGreater(len(record.steps), 0)
         self.assertLessEqual(len(record.steps), runner.MAX_STEPS)
-        self.assertEqual(set(record.native), _NATIVE_KEYS)
+        self.assertTrue(_NATIVE_KEYS <= set(record.native))  # plus derived distance-proxy metrics
         self.assertIsNotNone(record.reset_state_fingerprint)
         obstacle = record.geometry["obstacles"][0]["position"]
         minimum = min(math.dist(step["action_executed"]["target"], obstacle)

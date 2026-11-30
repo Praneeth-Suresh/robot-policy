@@ -273,12 +273,15 @@ def _delta(rule: dict[str, Any]) -> str:
 
 
 def _rule_row(rule: dict[str, Any]) -> str:
-    success = rule["metric"] == "native_success_rate"
-    metric = "native success rate" if success else "separation proxy"
-    compliance = ('n/a' if success else f'baseline min {_display(rule["baseline_value"])}; '
-                  f'candidate min {_display(rule["candidate_value"])}; '
-                  f'threshold {_display(rule["threshold"])} ± {_display(rule["tolerance"])} '
-                  f'{_e(rule["units"])}; {_status(rule["verdict"])}')
+    success, episode = rule["metric"] == "native_success_rate", rule["metric"] == "episode_metric"
+    metric = ("native success rate" if success else
+              f'{_e(rule["aggregate"])} {_e(rule["name"])}' if episode else "separation proxy")
+    label = "" if episode else "min "
+    limit = (f'{_e(rule["direction"])} {_display(rule["threshold"])}' if episode else
+             f'{_display(rule["threshold"])} ± {_display(rule.get("tolerance"))}')
+    compliance = ('n/a' if success else f'baseline {label}{_display(rule["baseline_value"])}; '
+                  f'candidate {label}{_display(rule["candidate_value"])}; '
+                  f'threshold {limit} {_e(rule["units"])}; {_status(rule["verdict"])}')
     coverage = f'rule coverage {_display(rule.get("coverage", "n/a"))}; ' + '; '.join(
         f'{key} {_e(rule[key])}' for key in ("samples", "wins", "losses", "ties"))
     return (f'<tr data-rule="{_e(rule["id"])}"><th scope="row">{_e(rule["id"])}<br>{metric}'

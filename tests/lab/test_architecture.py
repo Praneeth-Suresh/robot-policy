@@ -19,13 +19,15 @@ EDGES = {
     "doctor": {"schema", "tasks.base"},
     "pairing": {"schema", "tasks.base"},
     "checks": {"schema", "tasks.base"},
-    "gate": {"schema", "pairing", "checks", "tasks.base"},
+    "metrics": set(),
+    "episode_rules": {"schema"},
+    "gate": {"schema", "pairing", "checks", "episode_rules", "tasks.base"},
     "report": {"schema"},
     "tasks.base": {"schema"},
     "tasks.registry": {"tasks.base"},
     "cli_tasks": {"testing", "tasks.registry", "tasks.base"},
     "testing": {"schema", "adapters", "exporter", "doctor", "pairing", "checks", "gate", "report",
-                "tasks.base", "tasks.registry"},
+                "episode_rules", "metrics", "tasks.base", "tasks.registry"},
     "__init__": set(),
     "tasks": set(),
 }
@@ -127,7 +129,7 @@ def forbidden_edges(source: str, module: str, *, package: bool = False) -> list[
         destination = node_name(target)
         allowed = EDGES.get(origin, set())
         if origin.startswith("tasks.") and origin not in EDGES:
-            allowed = {origin, "schema", "adapters", "tasks.base"}
+            allowed = {origin, "schema", "adapters", "tasks.base", "metrics"}
         if origin != "cli" and destination != origin and destination not in allowed:
             failures.append(f"{module}:{line}: {origin} -> {target}")
     return failures

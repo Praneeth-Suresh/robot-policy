@@ -32,7 +32,9 @@
    `lab/tasks/<task>/`; research code never imports the lab. Core lab modules
    use only the standard library and contain no task names. Import edges between
    lab modules are fixed by `tests/lab/test_architecture.py`; a new task is one
-   folder under `lab/tasks/` plus one registry line.
+   folder under `lab/tasks/` plus one registry line. `lab/metrics.py` is a
+   dependency-free leaf that task packs may import; `lab/episode_rules.py`
+   scores `episode_metric` gate rules from `outcome.native`.
 
 ## Public Interfaces
 

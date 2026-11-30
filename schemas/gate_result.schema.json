@@ -284,18 +284,45 @@
         "allOf": [
           {
             "else": {
-              "not": {
-                "anyOf": [
-                  {
-                    "required": [
-                      "tolerance"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "coverage"
-                    ]
+              "else": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "tolerance"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "coverage"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "name"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "if": {
+                "properties": {
+                  "metric": {
+                    "const": "episode_metric"
                   }
+                }
+              },
+              "then": {
+                "not": {
+                  "required": [
+                    "tolerance"
+                  ]
+                },
+                "required": [
+                  "coverage",
+                  "name",
+                  "aggregate",
+                  "direction"
                 ]
               }
             },
@@ -328,8 +355,16 @@
             }
           }
         ],
-        "description": "Pass iff candidate_rate - baseline_rate >= threshold over completed pairs. A negative threshold tolerates that drop; zero completed pairs means unknown. Candidate verdict: fail if any episode fails, else unknown if any is unknown, else pass. Distances below threshold - tolerance fail; insufficient min_coverage means unknown. Units must equal every obstacle's units or the episode is unknown (units mismatch). Baseline measurements and paired minimum deltas do not affect verdicts.",
+        "description": "Pass iff candidate_rate - baseline_rate >= threshold over completed pairs. A negative threshold tolerates that drop; zero completed pairs means unknown. Candidate verdict: fail if any episode fails, else unknown if any is unknown, else pass. Distances below threshold - tolerance fail; insufficient min_coverage means unknown. Units must equal every obstacle's units or the episode is unknown (units mismatch). Baseline measurements and paired minimum deltas do not affect verdicts. Reads outcome.native[name] of every candidate episode (booleans count as 0/1), optionally only episodes where outcome.native[subset] is true, and aggregates them (rate, mean, max or min). direction max passes iff the value <= threshold; direction min passes iff value >= threshold. Fewer than min_coverage of the episodes reporting the metric means unknown. Baseline values are reported only.",
         "properties": {
+          "aggregate": {
+            "enum": [
+              "rate",
+              "mean",
+              "max",
+              "min"
+            ]
+          },
           "baseline_value": {
             "type": [
               "number",
@@ -353,6 +388,12 @@
               "null"
             ]
           },
+          "direction": {
+            "enum": [
+              "max",
+              "min"
+            ]
+          },
           "id": {
             "type": "string"
           },
@@ -363,8 +404,12 @@
           "metric": {
             "enum": [
               "native_success_rate",
-              "obstacle_separation_min"
+              "obstacle_separation_min",
+              "episode_metric"
             ]
+          },
+          "name": {
+            "type": "string"
           },
           "reason": {
             "type": "string"
@@ -377,6 +422,9 @@
             "type": "integer"
           },
           "signal": {
+            "type": "string"
+          },
+          "subset": {
             "type": "string"
           },
           "threshold": {

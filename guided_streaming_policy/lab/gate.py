@@ -17,7 +17,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-from guided_streaming_policy.lab import checks, pairing, schema
+from guided_streaming_policy.lab import checks, episode_rules, pairing, schema
 
 __all__ = ["DISPLAY_DECIMALS", "evaluate_gate", "render_verdict", "gate_exit_code"]
 DISPLAY_DECIMALS = 2
@@ -213,6 +213,8 @@ def _evaluate_rules(
     for rule in config.rules:
         if rule.metric == "native_success_rate":
             rules.append(_success_rule(document, rule))
+        elif rule.metric == "episode_metric":
+            rules.append(episode_rules.evaluate(rule, measurements, _base_rule(rule)))
         else:
             result, episodes = _separation_rule(rule, measurements)
             rules.append(result)
