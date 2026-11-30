@@ -34,7 +34,8 @@
    lab modules are fixed by `tests/lab/test_architecture.py`; a new task is one
    folder under `lab/tasks/` plus one registry line. `lab/metrics.py` is a
    dependency-free leaf that task packs may import; `lab/episode_rules.py`
-   scores `episode_metric` gate rules from `outcome.native`.
+   scores `episode_metric` gate rules from `outcome.native`;
+   `lab/requirements.py` freezes and compiles requirement-pack specs.
 
 ## Public Interfaces
 

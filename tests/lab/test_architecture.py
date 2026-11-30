@@ -21,6 +21,7 @@ EDGES = {
     "checks": {"schema", "tasks.base"},
     "metrics": set(),
     "episode_rules": {"schema"},
+    "requirements": {"schema"},
     "gate": {"schema", "pairing", "checks", "episode_rules", "tasks.base"},
     "report": {"schema"},
     "tasks.base": {"schema"},

@@ -13,7 +13,7 @@ import random
 from collections.abc import Hashable, Sequence
 from typing import Any
 
-__all__ = ["derived_metrics", "paired_bootstrap_ci"]
+__all__ = ["derived_metrics", "paired_bootstrap_ci", "slosh_metrics"]
 
 _DEFAULT_BOOTSTRAPS = 2000
 _DEFAULT_ALPHA = 0.05
@@ -120,3 +120,29 @@ def paired_bootstrap_ci(
     low = means[int((alpha / 2) * (n_boot - 1))]
     high = means[int((1 - alpha / 2) * (n_boot - 1))]
     return sum(deltas) / len(deltas), low, high
+
+
+def slosh_metrics(
+    positions: Sequence[Sequence[float]], dt: float, *, limit: float, length: float = 0.1,
+    damping: float = 1.5, gravity: float = 9.81, scale: float = 0.001,
+) -> dict[str, float | bool]:
+    """Reduced slosh model: a damped pendulum driven by end-effector acceleration.
+
+    ``positions`` are executed targets in env units; ``scale`` converts them to metres
+    (0.001 means 1000 env units are 1 m). The pendulum angle theta obeys
+    ``theta'' = -(g / L) sin(theta) - c * theta' - (a_x / L) cos(theta)`` where ``a_x`` is
+    the acceleration along the first axis. Returns ``slosh_peak_angle`` (rad) and
+    ``slosh_spill`` (peak above ``limit``). This is a cheap proxy for acceleration-sensitive
+    requirements such as carrying a full cup, not a fluid simulation.
+    """
+    if dt <= 0 or len(positions) < 3:
+        return {}
+    xs = [float(p[0]) * scale for p in positions]
+    accel = [(xs[i + 1] - 2 * xs[i] + xs[i - 1]) / dt**2 for i in range(1, len(xs) - 1)]
+    theta = rate = peak = 0.0
+    for a_x in accel:
+        rate += dt * (-(gravity / length) * math.sin(theta) - damping * rate
+                      - (a_x / length) * math.cos(theta))
+        theta += dt * rate
+        peak = max(peak, abs(theta))
+    return {"slosh_peak_angle": peak, "slosh_spill": peak > limit}
