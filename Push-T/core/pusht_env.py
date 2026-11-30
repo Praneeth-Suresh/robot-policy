@@ -372,6 +372,7 @@ class PushTEnv(gym.Env):
         intersection_area = goal_geom.intersection(block_geom).area
         goal_area = goal_geom.area
         coverage = intersection_area / goal_area
+        self.coverage = float(coverage)
         reward = np.clip(coverage / self.success_threshold, 0, 1)
         done = coverage > self.success_threshold
         terminated = done
@@ -422,6 +423,7 @@ class PushTEnv(gym.Env):
             'block_pose': np.array(list(self.block.position) + [self.block.angle]),
             'goal_pose': self.goal_pose,
             'n_contacts': n_contact_points_per_step,
+            'coverage': getattr(self, 'coverage', None),
             'block_vel': np.array(self.block.velocity),
             'block_angvel': float(self.block.angular_velocity),
             'contacts': list(self._contacts)}
