@@ -38,7 +38,8 @@ class TaskTests(unittest.TestCase):
             "pusht/naive": {"max_guidance_scale": 6.0},
             "pusht/ccg": {"max_guidance_scale": 4.0},
             "pusht/steg": {"guidance_scale": 1.5, "N_ensemble": 64},
-            "pusht/dp": {"guidance_scale": 2.0, "guidance_sign": 1.0, "grad_clip_norm": 1.0},
+            "pusht/dp": {"guidance_scale": 2.0, "guidance_sign": 1.0, "grad_clip_norm": 1.0,
+                         "sampler": "ddpm", "num_inference_steps": 100},
             "pusht/flow": {"guidance_scale": 5.0},
         }
         for spec in adapter.policies():

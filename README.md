@@ -100,7 +100,7 @@ This is a real run on a CPU, not a fixture. It compares `pusht/dp` with its guid
 $ gsp lab policies
 NAME             STATUS        PIN                                  PAPER
 pusht/ccg        runnable      ckpt e3b722c9a874 cfg 2b379ece6455   Streaming Flow Policy (Jiang, Ancha et al., CoRL 2025, arXiv:2505.21851); Stochastic interpolants (Albergo, Boffi, Vanden-Eijnden, arXiv:2303.08797); CCG: repo-specific method
-pusht/dp         runnable      ckpt 9465fccdb6e2 cfg 56dbb9a4df2f   Diffusion Policy (Chi et al., RSS 2023, arXiv:2303.04137)
+pusht/dp         runnable      ckpt 9465fccdb6e2 cfg 3c404bf196e4   Diffusion Policy (Chi et al., RSS 2023, arXiv:2303.04137)
 pusht/flow       runnable      ckpt 6c39a99056c3 cfg 5ca8d94aa97c   Flow matching policy as implemented in this repo; see Streaming Flow Policy (arXiv:2505.21851)
 pusht/naive      runnable      ckpt e3b722c9a874 cfg 7396e50e59e9   Streaming Flow Policy (Jiang, Ancha et al., CoRL 2025, arXiv:2505.21851); Stochastic interpolants (Albergo, Boffi, Vanden-Eijnden, arXiv:2303.08797)
 pusht/steg       runnable      ckpt e3b722c9a874 cfg c450a49e8e3d   Streaming Flow Policy (Jiang, Ancha et al., CoRL 2025, arXiv:2505.21851); Stochastic interpolants (Albergo, Boffi, Vanden-Eijnden, arXiv:2303.08797); STEG: repo-specific method
@@ -240,7 +240,7 @@ gsp lab policies
 ```text
 NAME             STATUS        PIN
 pusht/ccg        runnable      ckpt e3b722c9a874 cfg 2b379ece6455
-pusht/dp         runnable      ckpt 9465fccdb6e2 cfg 56dbb9a4df2f
+pusht/dp         runnable      ckpt 9465fccdb6e2 cfg 3c404bf196e4
 pusht/flow       runnable      ckpt 6c39a99056c3 cfg 5ca8d94aa97c
 pusht/naive      runnable      ckpt e3b722c9a874 cfg 7396e50e59e9
 pusht/steg       runnable      ckpt e3b722c9a874 cfg c450a49e8e3d

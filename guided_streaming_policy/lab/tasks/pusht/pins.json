@@ -14,7 +14,7 @@
           "checkpoints": {
             "Push-T/checkpoints/pusht_state_100ep_dp.ckpt": "9465fccdb6e249b6332f687ac90f6fbaee388de5f7b5a66bf0d5204e4e211264"
           },
-          "config_sha256": "56dbb9a4df2fc5f23a3107e53394b5c232ac68e31028369503c217fe88bbb42b"
+          "config_sha256": "3c404bf196e4232e95032693185da4582e19d6ac0da89bee29b59e49ee004531"
         },
         "pusht/flow": {
           "checkpoints": {

@@ -11,6 +11,7 @@ from diffusers.schedulers.scheduling_ddpm import DDPMScheduler
 from core.pusht_env import PushTEnv
 from core.dataset import PushTDataset, normalize_data, unnormalize_data
 from core.models import ConditionalUnet1D
+from core.policy_api import make_scheduler, sample_actions
 
 import cv2
 import math
@@ -90,7 +91,18 @@ def run_gconv_a_dp_inference(obstacle_percentage=0.5,
                               save_gif=True, 
                               output_dir=PROJECT_ROOT / "outputs" / "gconv_a_dp_results",
                               show_baseline=True,
-                              show_axes=True):
+                              show_axes=True,
+                              sampler="ddpm",
+                              num_inference_steps=None,
+                              monitor=None):
+    # sampler / num_inference_steps: the DDPM-100 default is the only validated setting and
+    # is bit-identical to before. "ddim" with k steps is ~5x faster but measurably weaker
+    # (see docs/push-t-notes.md); both settings are tunables, so runs that differ in them
+    # are flagged by the lab. monitor: a core.monitor.Monitor; it draws monitor.n_samples
+    # extra unguided chunks per replan (this uses extra RNG), so monitored runs are not
+    # bit-identical to unmonitored ones.
+    sched = make_scheduler(sampler) if sampler != "ddpm" else noise_scheduler
+    n_infer = num_diffusion_iters if num_inference_steps is None else int(num_inference_steps)
     
     result_metrics = {
         "seed": seed,
@@ -176,10 +188,10 @@ def run_gconv_a_dp_inference(obstacle_percentage=0.5,
                 x_t = torch.randn((1, pred_horizon, action_dim), device=device) # (1, Tp, A)
                 
                 # Init scheduler
-                noise_scheduler.set_timesteps(num_diffusion_iters)
+                sched.set_timesteps(n_infer)
                 
                 # Denoising loop
-                for k in noise_scheduler.timesteps:
+                for k in sched.timesteps:
                     x_t = x_t.detach().requires_grad_(True)
                     
                     # Predict noise
@@ -191,7 +203,7 @@ def run_gconv_a_dp_inference(obstacle_percentage=0.5,
                     
                     # --- Guidance Calculation (Standard g_cov-A / Reconstruction Guidance) ---
                     if (not force_no_guidance) and (obstacle_pos_norm is not None):
-                        alpha_prod_t = noise_scheduler.alphas_cumprod[k].to(device)
+                        alpha_prod_t = sched.alphas_cumprod[k].to(device)
                         beta_prod_t = (1 - alpha_prod_t)
                         
                         noise_pred_detached = noise_pred.detach()
@@ -228,7 +240,7 @@ def run_gconv_a_dp_inference(obstacle_percentage=0.5,
                             
                             # eps_hat = eps + sqrt(1-alpha) * grad_xt(J)
                             grad_component = guidance_sign * (beta_prod_t ** 0.5) * grad_xt * dynamic_scale
-                            if debug_guidance and (k == noise_scheduler.timesteps[-1]):
+                            if debug_guidance and (k == sched.timesteps[-1]):
                                 print(f"[guidance dbg] curr_dist={curr_dist_norm:.3f} alpha_bar={alpha_prod_t.item():.4f} "
                                       f"dyn={dynamic_scale.item():.4f} grad_norm={torch.norm(grad_component).item():.4f}")
                         
@@ -237,7 +249,7 @@ def run_gconv_a_dp_inference(obstacle_percentage=0.5,
                     # --- End Guidance ---
 
                     # Reverse diffusion step
-                    x_t = noise_scheduler.step(
+                    x_t = sched.step(
                         model_output=noise_pred.detach(),
                         timestep=k,
                         sample=x_t.detach(),
@@ -248,6 +260,13 @@ def run_gconv_a_dp_inference(obstacle_percentage=0.5,
             # Unnormalize
             a_cpu = na_traj[0].to('cpu').numpy()
             a_traj_real = unnormalize_data(a_cpu, stats=stats['action'])
+
+            if monitor is not None and obstacle_pos_norm is not None and not force_no_guidance:
+                extra = sample_actions(
+                    ema_noise_pred_net_dp, sched, obs_cond.repeat(monitor.n_samples, 1),
+                    steps=n_infer, pred_horizon=pred_horizon, action_dim=action_dim)
+                monitor.on_replan(
+                    obs_seq, unnormalize_data(extra.cpu().numpy(), stats=stats['action']))
             
             start_t = exec_start_t
             end_t = exec_end_t
@@ -268,6 +287,8 @@ def run_gconv_a_dp_inference(obstacle_percentage=0.5,
 
                  
                  obs, reward, done, _, info = env.step(a_real)
+                 if monitor is not None and obstacle_pos_norm is not None and not force_no_guidance:
+                    monitor.on_step(info)
                  obs_deque.append(obs)
                  episode_rewards.append(reward)
                  
@@ -384,6 +405,9 @@ def run_gconv_a_dp_inference(obstacle_percentage=0.5,
     result_metrics["guided_collision"] = guided_metrics["collision"]
     result_metrics["guided_reward"] = guided_metrics["reward"]
     result_metrics["guided_success"] = guided_metrics["success"]
+    if monitor is not None:
+        result_metrics["monitor"] = monitor.trace
+        result_metrics.update(monitor.scalars())
     result_metrics["guided_min_dist"] = guided_metrics["min_dist"]
     
     base_status = "FAIL" if base_metrics['collision'] else "PASS"
