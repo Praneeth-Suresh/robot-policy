@@ -199,12 +199,29 @@ def pymunk_to_shapely(body, shapes):
     return geom
 
 class PushTEnv(gym.Env):
+    """Push-T simulator (pymunk). Coordinates are env units, 0-512.
+
+    Physics semantics that are easy to get wrong:
+
+    * ``damping=None`` leaves ``space.damping = 0``. In pymunk that means each
+      body keeps 0% of its velocity per second, so the block stops the instant
+      it is released: the benchmark is quasi-static. ``damping=0.9`` gives an
+      icy floor on which the pinned policies collapse.
+    * The T's default ``center_of_gravity`` is already ``(0, 45)``, so
+      ``block_cog=(0, 45)`` changes nothing. Use e.g. ``(0, 15)`` or ``(25, 45)``.
+    * The agent is a KINEMATIC body tracked by a PD target with unlimited force,
+      so block mass barely affects outcomes.
+    * ``contact_friction=None`` (default) keeps every shape at pymunk's default
+      friction of 0.0, which the pinned checkpoints depend on. Pass a float to
+      set ``Shape.friction`` on the agent and block explicitly.
+    """
     metadata = {"render.modes": ["human", "rgb_array"], "video.frames_per_second": 10}
     reward_range = (0., 1.)
 
     def __init__(self,
             legacy=False,
             block_cog=None, damping=None,
+            contact_friction=None,
             render_action=True,
             render_size=256,  # was previously 96
             reset_to_state=None
@@ -238,6 +255,7 @@ class PushTEnv(gym.Env):
 
         self.block_cog = block_cog
         self.damping = damping
+        self.contact_friction = contact_friction
         self.render_action = render_action
 
         """
@@ -478,6 +496,10 @@ class PushTEnv(gym.Env):
         # Add agent, block, and goal zone.
         self.agent = self.add_circle((256, 400), 15)
         self.block = self.add_tee((256, 300), 0)
+        if self.contact_friction is not None:
+            # friction lives on Shapes in pymunk, not on Bodies
+            for shape in (*self.agent.shapes, *self.block.shapes):
+                shape.friction = float(self.contact_friction)
         self.goal_color = pygame.Color('LightGreen')
         self.goal_pose = np.array([256,256,np.pi/4])  # x, y, theta (in radians)
 
@@ -496,7 +518,6 @@ class PushTEnv(gym.Env):
     def add_circle(self, position, radius):
         body = pymunk.Body(body_type=pymunk.Body.KINEMATIC)
         body.position = position
-        body.friction = 1
         shape = pymunk.Circle(body, radius)
         shape.color = pygame.Color('RoyalBlue')
         self.space.add(body, shape)
@@ -535,6 +556,5 @@ class PushTEnv(gym.Env):
         body.center_of_gravity = (shape1.center_of_gravity + shape2.center_of_gravity) / 2
         body.position = position
         body.angle = angle
-        body.friction = 1
         self.space.add(body, shape1, shape2)
         return body

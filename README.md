@@ -855,6 +855,7 @@ Verdict order: invalid input or coverage beyond the limits gives exit 2; a requi
 | [Decisions](docs/lab/decisions.md) | Assumptions, alternatives, brand rationale, removal manifest |
 | [Robomimic task pack](docs/lab/robomimic.md) | What the Robomimic scripts really do, with source references; the pack's decisions, gate configuration and limitations |
 | [Adding a simulator](docs/lab/adding-a-task.md) | The task-pack contract, the two ways to ship a pack, the steps and exit checks, and the Robomimic risks |
+| [Push-T notes](docs/push-t-notes.md) | Physics semantics, CPU-only install, download hosts, guidance caveats, sampler results |
 | [Brand guide](docs/brand/BRAND.md) | Name, logo, colour and type rules |
 
 ## Reproducibility, limits and attribution
