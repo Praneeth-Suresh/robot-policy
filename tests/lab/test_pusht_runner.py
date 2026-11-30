@@ -160,7 +160,8 @@ class RunnerHookTests(unittest.TestCase):
     def test_adapter_delegates_and_only_runs_the_static_condition(self) -> None:
         task = PushTTask(_ROOT)
         self.assertEqual([(c.name, c.runnable) for c in task.conditions()],
-                         [("static", True), ("dynamic", False)])
+                         [("static", True), ("dynamic", False), ("ice", True),
+                          ("cog_shift", True), ("sticky", True), ("heavy", True)])
         with patch.object(runner, "run_pusht_trial") as run:
             self.assertIs(task.run_trial(self.request), run.return_value)
         run.assert_called_once_with(self.request, _ROOT)

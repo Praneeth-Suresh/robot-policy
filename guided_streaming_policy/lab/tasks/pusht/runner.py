@@ -115,6 +115,27 @@ def _working_directory(root: Path) -> Iterator[None]:
         os.chdir(previous)
 
 
+@contextmanager
+def _physics(module: ModuleType, condition: str) -> Iterator[None]:
+    """Apply a named physics condition to the research env for one trial, then restore it."""
+    if condition == "static":
+        yield
+        return
+    # Push-T is on sys.path inside _working_directory
+    named_physics = importlib.import_module("core.physics").named_physics
+
+    env = module.env
+    values = named_physics(condition)
+    previous = {key: getattr(env, key) for key in values}
+    try:
+        for key, value in values.items():
+            setattr(env, key, value)
+        yield
+    finally:
+        for key, value in previous.items():
+            setattr(env, key, value)
+
+
 def _block_shapes() -> list[list[list[float]]]:
     # Copied from Push-T/core/pusht_env.py add_tee, in the body frame.
     scale = float(_TEE_SCALE_PX)
@@ -206,7 +227,8 @@ def run_pusht_trial(request: TrialRequest, root: Path) -> TrialRecord:
             module = importlib.import_module(module_name)
             recorder = RecordingEnv(module.env, float(adapter.timebase()["dt"]))
             geometry = _geometry(module)
-            metrics = _invoke(module, function_name, recorder, request)
+            with _physics(module, request.condition):
+                metrics = _invoke(module, function_name, recorder, request)
             if len(recorder.segments) <= _GUIDED_SEGMENT_INDEX:
                 raise ValueError("Runner recorded fewer than three successful resets")
             return _record(recorder.segments[_GUIDED_SEGMENT_INDEX], geometry, metrics)

@@ -45,6 +45,16 @@ _CONDITIONS = (
         "(gsp run infer-dynamic-*), not yet through gsp lab run.",
         runnable=False,
     ),
+    ConditionSpec(
+        "ice", "Static obstacle on an icy floor: space damping 0.9 (Push-T/core/physics.py)."),
+    ConditionSpec(
+        "cog_shift", "Static obstacle with the block's centre of gravity moved to (0, 30)."),
+    ConditionSpec(
+        "sticky", "Static obstacle with contact friction 1.0 (the pinned runs use 0.0)."),
+    ConditionSpec(
+        "heavy",
+        "Static obstacle, block mass 10 and a pusher force-limited to 400 (dynamic pusher).",
+    ),
 )
 
 

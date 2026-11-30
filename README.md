@@ -437,7 +437,7 @@ gsp lab tasks list
 
 ```text
 NAME   DISTRIBUTION                   CONTRACT  STATUS  POLICIES  CONDITIONS
-pusht  guided-streaming-policy 0.2.0  1         ready   5         static, dynamic
+pusht  guided-streaming-policy 0.2.0  1         ready   5         static, dynamic, ice, cog_shift, sticky, heavy
 ```
 
 - **Exit codes:** 0 listed; 3 usage error.
@@ -606,7 +606,7 @@ gsp lab demo --task rail --out out/rail-demo
 
 ```text
 NAME   DISTRIBUTION                   CONTRACT  STATUS  POLICIES  CONDITIONS
-pusht  guided-streaming-policy 0.2.0  1         ready   5         static, dynamic
+pusht  guided-streaming-policy 0.2.0  1         ready   5         static, dynamic, ice, cog_shift, sticky, heavy
 rail   gsp-lab-rail 0.1.0             1         ready   3         nominal, close_wall
 ```
 
@@ -824,7 +824,7 @@ Verdict order: invalid input or coverage beyond the limits gives exit 2; a requi
 | `incompatible pairs 2 exceed maximum 0`, `missing pairs 2 exceed maximum 0`, `completed pairs 3 below minimum 5` (gate) | Coverage is below what the gate config requires | Fix the runs. Raise the limits only in a reviewed gate-config change. |
 | `insufficient evidence: separation_proxy: signal action_executed.target was not collected` (gate) | The traces lack the signal the rule needs | Record the signal, or change the rule in a reviewed config. The gate never guesses. |
 | `fixtures not found for task 'x'` (demo) | The task pack ships no usable synthetic fixture set | Reinstall the pack, or run `gsp lab tasks check x` to see which fixture case is missing. |
-| `Unknown condition 'x'; supported: static, dynamic` (run, compare, gate) | The comparison config names a condition the task pack does not declare | Use one of the listed names, or see `gsp lab tasks list --verbose`. |
+| `Unknown condition 'x'; supported: static, dynamic, ice, ...` (run, compare, gate) | The comparison config names a condition the task pack does not declare | Use one of the listed names, or see `gsp lab tasks list --verbose`. |
 | `Condition 'dynamic' cannot run through gsp lab run: ...` | The pack declares the condition but has no run hook for it yet | Run it with the research scripts, or choose a runnable condition. |
 | `broken: <reason>` in `gsp lab tasks list`, or `Cannot load task 'x': ...` | The pack failed to import or construct. Other packs and commands are unaffected | Fix the pack, or `pip uninstall` it. The reason is the pack's own error. |
 | `task 'x' implements contract version 2; this lab requires version 1` | The pack was written for another contract version | Update the pack, or install the matching lab version. |
