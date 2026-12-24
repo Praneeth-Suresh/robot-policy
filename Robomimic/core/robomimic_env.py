@@ -277,6 +277,11 @@ def build_env_and_wrapper(dataset_path: str, obs_keys: Optional[List[str]] = Non
 
     control_delta = resolve_control_delta(dataset_path, env_meta)
 
+    condition = os.environ.get("GSP_ROBOMIMIC_CONDITION", "")
+    if condition in ("can_hard", "square_hard"):
+        from core.scenarios import install_scene
+        install_scene(condition, int(os.environ.get("GSP_ROBOMIMIC_SEED", "0")))
+
     env = EnvUtils.create_env_from_metadata(
         env_meta=env_meta,
         render=False,

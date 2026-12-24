@@ -65,6 +65,9 @@ def trial_record(
         "simulator_success_steps": sum(step["info"]["is_success"] for step in segment.steps),
         **extra,
     }
+    if any("physical_contacts" in step["info"] for step in segment.steps):
+        native["physical_contact_steps"] = sum(
+            bool(step["info"].get("physical_contacts")) for step in segment.steps)
     return TrialRecord(
         tuple(segment.steps), segment.fingerprint, success, segment.terminated, truncated, reason,
         native, geometry, FIELDS_WITH_OBSTACLE if geometry else FIELDS_WITHOUT_OBSTACLE)

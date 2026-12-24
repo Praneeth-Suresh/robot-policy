@@ -48,7 +48,7 @@ class CommandTests(unittest.TestCase):
         done = run_lab(None, "tasks", "list")
         self.assertEqual(done.returncode, 0, done.stderr)
         row = next(line for line in done.stdout.splitlines() if line.startswith("robomimic"))
-        self.assertRegex(row, r"\s1\s+ready\s+3\s+can, square, lift$")
+        self.assertRegex(row, r"\s1\s+ready\s+3\s+can_hard, square_hard, can, square, lift$")
 
     def test_tasks_check_passes_and_names_the_skip(self) -> None:
         done = run_lab(None, "tasks", "check", "robomimic")

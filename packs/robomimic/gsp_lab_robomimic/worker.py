@@ -33,6 +33,22 @@ _OBSTACLE_WINDOW = (0.02, 0.04)  # inference_ccg.py:382-383
 _STEG_OFFSET_XY = 0.02  # inference_steg.py:494
 
 
+def scene_geometry(
+    condition: str, seed: int, virtual: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    """Attach physical scene geometry to any existing virtual guidance obstacle."""
+    if condition not in ("can_hard", "square_hard"):
+        return virtual
+    items = [] if virtual is None else list(virtual["obstacles"])
+    scenarios = importlib.import_module("core.scenarios")
+    for item in scenarios.obstacles(condition, seed):
+        items.append({"id": item["id"], "kind": "physical_cylinder",
+                      "position": item["position"], "radius": item["radius"],
+                      "frame": "robosuite_world", "units": "m",
+                      "source": f"seeded physical cylinder; height={item['height']} m"})
+    return {"obstacles": items}
+
+
 class SeedSkipped(Exception):
     """The runner would skip this seed: its unguided rollout gives no obstacle placement."""
 
@@ -72,7 +88,8 @@ def _run_si(module: ModuleType, recorder: RecordingWrapper, request: dict[str, A
     rewards, _images = module.run_si_inference(
         float(request["settings"]["sigma_infer"]), f"SI seed {request['seed']}",
         render=False, save_path=None)
-    return trial_record(recorder.segments[-1], max(rewards) if rewards else 0.0, {}, None)
+    return trial_record(recorder.segments[-1], max(rewards) if rewards else 0.0, {},
+                        scene_geometry(request["condition"], request["seed"], None))
 
 
 def _unguided_pass(module: ModuleType, policy: str, seed: int, critic: str) -> tuple[float, Any]:
@@ -134,7 +151,8 @@ def _run_obstacle(
     extra = {"guided_collision": collided, "unguided_max_reward": base_maximum,
              "unguided_success": base_maximum >= 1.0,
              "obstacle_pos": obstacle}
-    return trial_record(recorder.segments[-1], maximum, extra, obstacle_geometry(obstacle))
+    return trial_record(recorder.segments[-1], maximum, extra,
+                        scene_geometry(request["condition"], seed, obstacle_geometry(obstacle)))
 
 
 def _run(request: dict[str, Any]) -> TrialRecord:
