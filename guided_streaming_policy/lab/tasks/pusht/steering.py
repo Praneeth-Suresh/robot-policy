@@ -4,6 +4,7 @@ The base checkpoint stays pinned. Steering artifacts require explicit content
 hashes in comparison overrides. This is an unregistered-policy lab callable.
 """
 
+import importlib
 from pathlib import Path
 from typing import Any
 
@@ -64,12 +65,13 @@ def run_trial(request: Any) -> TrialRecord:
     recorder, env = None, None
     try:
         with working_directory(Path(__file__).resolve().parents[4]):
-            from core.policy_api import load_policy
-            from core.pusht_env import PushTEnv
-            from core.steering import make_selector
-
-            selector = make_selector(load_policy(device=settings.get("device", "cpu")), settings)
-            env = PushTEnv()
+            policy_api = importlib.import_module("core.policy_api")
+            environment = importlib.import_module("core.pusht_env")
+            steering = importlib.import_module("core.steering")
+            selector = steering.make_selector(
+                policy_api.load_policy(device=settings.get("device", "cpu")), settings
+            )
+            env = environment.PushTEnv()
             recorder = RecordingEnv(env, 0.1)
             env.seed(request.seed)
             success = _execute(recorder, selector, settings, request.seed, max_steps)

@@ -1,13 +1,19 @@
 """Guidance must change action likelihood in the requested direction."""
 
 import unittest
+from importlib.util import find_spec
 
-import torch
+if find_spec("torch") is not None:
+    import torch
 
-from guided_streaming_policy.core.steering import dynaguide_gradient, rank_by_sketch
+    from guided_streaming_policy.core.steering import dynaguide_gradient, rank_by_sketch
 
 
+@unittest.skipUnless(find_spec("torch") is not None, "steering tests require optional torch")
 class SteeringTests(unittest.TestCase):
+    @unittest.skipUnless(
+        find_spec("diffusers") is not None, "sampler test requires optional diffusers"
+    )
     def test_noise_guidance_changes_denoising_and_zero_preserves_default(self):
         import importlib.util
         from pathlib import Path
