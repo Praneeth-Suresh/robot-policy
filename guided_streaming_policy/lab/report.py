@@ -12,12 +12,13 @@ import base64
 import html
 import json
 import math
+from collections.abc import Callable
 from importlib import resources
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
-from guided_streaming_policy.lab import schema
+from guided_streaming_policy.lab import media, schema
 
 __all__ = ["DISPLAY_DECIMALS", "REPORT_DECIMALS", "load_result", "render_report"]
 
@@ -135,7 +136,7 @@ def _value_shape(value: Any, shape: list[int]) -> bool:
             and all(_value_shape(item, shape[1:]) for item in value))
 
 
-def _episode(path: Path) -> dict[str, Any]:
+def _episode(path: Path, media_uri: Callable[[Path, str], str] | None = None) -> dict[str, Any]:
     episode = schema.read_episode(path)
     manifest = episode.manifest
     _validate(manifest, schema.manifest_json_schema())
@@ -160,6 +161,9 @@ def _episode(path: Path) -> dict[str, Any]:
     data.update({key: manifest.get(key, default) for key, default in (
         ("outcome", {}), ("media", []), ("geometry", {}), ("synthetic", False),
         ("timebase", {}), ("observation_schema", {}), ("action_schema", {}))})
+    if media_uri is not None:
+        data["media"] = [{**item, "uri": media_uri(path, item["uri"])}
+                         if item["kind"] == "video" else item for item in data["media"]]
     return data
 
 
@@ -195,14 +199,17 @@ def _key(pair: dict[str, Any]) -> str:
     return f"{key['condition']}:{key['seed']}"
 
 
-def _trace_data(compare: dict[str, Any], gate: dict[str, Any] | None, base: Path) -> dict[str, Any]:
+def _trace_data(
+    compare: dict[str, Any], gate: dict[str, Any] | None, base: Path,
+    media_uri: Callable[[Path, str], str] | None = None,
+) -> dict[str, Any]:
     regressions = {_key(item): item for item in gate["regressions"]} if gate else {}
     separation = next((rule for rule in gate["rules"] if rule["metric"] ==
                        "obstacle_separation_min"), None) if gate else None
     pairs = []
     synthetic = False
     for pair in compare["pairs"]:
-        sides = {side: _episode(base / pair[side]["path"]) for side in _VARIANTS
+        sides = {side: _episode(base / pair[side]["path"], media_uri) for side in _VARIANTS
                  if pair[side] is not None}
         synthetic = synthetic or any(side["synthetic"] for side in sides.values())
         if pair["status"] != "completed":
@@ -323,13 +330,6 @@ def _regressions(gate: dict[str, Any] | None, data: dict[str, Any]) -> str:
     return '<section><h2>Regressions</h2><ol>' + ''.join(rows) + '</ol></section>'
 
 
-def _video_uri(uri: str) -> str:
-    parsed = urlsplit(uri)
-    if parsed.scheme not in ("", "file") or parsed.netloc or "\\" in uri:
-        raise ValueError("video URI must be an offline relative or absolute path")
-    return _e(uri)
-
-
 def _replay(data: dict[str, Any]) -> str:
     options = ''.join(f'<option value="{_e(pair["key"])}">{_e(pair["key"])}'
                       f'{" (regressing)" if pair["regression"] else ""}</option>'
@@ -338,11 +338,7 @@ def _replay(data: dict[str, Any]) -> str:
                       f'class="scene" role="img" aria-label="{side.title()} replay"></svg>'
                       f'<p id="{side}-legend"></p><p id="{side}-outcome"></p></article>'
                       for side in _VARIANTS)
-    media = ''.join(f'<div data-media-pair="{_e(pair["key"])}" hidden><p>{side.title()} video</p>'
-                     f'<video controls preload="none" src="{_video_uri(item["uri"])}">'
-                     '</video></div>'
-                     for pair in data["pairs"] for side in _VARIANTS
-                     for item in pair[side]["media"] if item["kind"] == "video")
+    video_panels = media.render_video_panels(data["pairs"], _VARIANTS)
     return ('<section><h2>Replay</h2><p>Paired runs started from the same reset. '
             'Display numbers are for reading only; verdicts come from recorded results.</p>'
             '<noscript>Replay needs JavaScript. Recorded results above remain readable.</noscript>'
@@ -352,7 +348,7 @@ def _replay(data: dict[str, Any]) -> str:
             '<label for="step-slider">Replay step</label><input id="step-slider" type="range" '
             'min="0" max="0" value="0" step="1"><button id="next" type="button">Next step</button>'
             '<output id="step-readout" for="step-slider" aria-live="polite"></output></div>'
-            '<div id="signal-plots"></div>' + media + '</div></section>')
+            '<div id="signal-plots"></div>' + video_panels + '</div></section>')
 
 
 def _comparison_valid(compare: dict[str, Any]) -> None:
@@ -367,7 +363,10 @@ def _comparison_valid(compare: dict[str, Any]) -> None:
         raise ValueError("completed pair lacks an episode")
 
 
-def render_report(compare: dict[str, Any], gate: dict[str, Any] | None, *, base_dir: Path) -> str:
+def render_report(
+    compare: dict[str, Any], gate: dict[str, Any] | None, *, base_dir: Path,
+    media_uri: Callable[[Path, str], str] | None = None,
+) -> str:
     """Render validated evidence and trace files to deterministic, self-contained HTML."""
     try:
         _validate(compare, schema.compare_result_json_schema())
@@ -381,7 +380,7 @@ def render_report(compare: dict[str, Any], gate: dict[str, Any] | None, *, base_
                 for side in _VARIANTS]
         for run in runs:
             _validate(run, schema.run_manifest_json_schema())
-        data = _trace_data(compare, gate, base_dir)
+        data = _trace_data(compare, gate, base_dir, media_uri)
         header = _header(compare, gate, runs[0]["provenance"]["git_commit"], data["synthetic"])
         body = (header + _coverage(compare, gate) + _results(compare, gate)
                 + _regressions(gate, data))

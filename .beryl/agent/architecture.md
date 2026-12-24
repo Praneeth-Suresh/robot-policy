@@ -36,6 +36,9 @@
    dependency-free leaf that task packs may import; `lab/episode_rules.py`
    scores `episode_metric` gate rules from `outcome.native`;
    `lab/requirements.py` freezes and compiles requirement-pack specs.
+   `lab/video.py` owns optional silent RGB encoding and composition; task
+   adapters own simulator capture at control boundaries and report video media
+   alongside the matching trace.
 
 ## Public Interfaces
 
@@ -58,7 +61,9 @@ environment setup owns headless rendering, control-mode resolution, seeded
 state caching, action sanitization, and conversion of simulator failures into
 terminated episodes. Delta versus absolute OSC action mode must be established
 from metadata/statistics or explicit replay calibration, not guessed from a
-policy output shape.
+policy output shape. Robosuite 1.5 composite OSC mode belongs to the right arm
+controller configuration and uses `input_type`; replay calibration copies
+metadata for each mode and applies the selected mode to the live controller.
 
 ## Evaluation Contract
 
@@ -76,6 +81,10 @@ The CLI provides a stable, discoverable experiment surface while the legacy
 benchmark scripts retain ownership of simulator-specific details.
 
 ## Decision Record
+
+- 2026-12-24: Keep RGB capture in benchmark adapters and silent encoding/composition in the lab video boundary; media reference the same episode as the telemetry.
+- 2026-12-24: Apply Robosuite 1.5 OSC control mode to the nested arm controller, using `input_type`, so demo replay calibration and live inference use the intended action convention.
+- 2026-12-24: Evaluate Robomimic obstacle-guided trials even when their unguided pass fails, while recording that outcome and retaining the minimum trajectory requirement.
 
 - 2026-12-22: LIBERO VLA adapters ship in the optional `packs/libero` task pack,
   with upstream model-specific backends and externally frozen checkpoint manifests.

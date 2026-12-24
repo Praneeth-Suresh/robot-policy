@@ -20,13 +20,15 @@ def parse_condition(condition: Any) -> Any:
     return (match[1], int(match[2]))
 
 
-def rollout(env: Any, policy: Any, raw: Any, request: Any, language: Any) -> Any:
+def rollout(env: Any, policy: Any, raw: Any, request: Any, language: Any) -> Any:  # noqa: C901
     import numpy as np
 
     steps: list[Any] = []
     latencies: list[float] = []
     reset = schema.sha256_json(np.asarray(env.get_sim_state()).tolist())
     success = False
+    video = None
+    media: tuple[dict[str, Any], ...] = ()
 
     def record(reason: Any, truncated: Any = False) -> Any:
         return TrialRecord(
@@ -44,9 +46,15 @@ def rollout(env: Any, policy: Any, raw: Any, request: Any, language: Any) -> Any
             },
             None,
             ("obs", "action_executed", "reward", "reset_state_fingerprint"),
+            media,
         )
 
     try:
+        if request.video_path:
+            from guided_streaming_policy.lab.video import FrameRecorder
+
+            video = FrameRecorder(Path(request.video_path), 20.0)
+            video.append(spaces.policy_observation(raw)["observation/image"])
         for index in range(int(request.settings["max_steps"])):
             obs = spaces.policy_observation(raw)
             obs["prompt"] = language
@@ -71,10 +79,23 @@ def rollout(env: Any, policy: Any, raw: Any, request: Any, language: Any) -> Any
                 }
             )
             success = bool(done)
+            if video is not None:
+                video.append(spaces.policy_observation(raw)["observation/image"])
             if success:
-                return record("native_success")
-        return record("max_steps", True)
+                break
+        if video is not None:
+            path = video.close(success, "LIBERO")
+            if path is not None:
+                media = ({"kind": "video", "uri": str(path)},)
+        return record("native_success" if success else "max_steps", not success)
     except Exception as error:
+        if video is not None:
+            try:
+                path = video.close(None, "LIBERO")
+                if path is not None:
+                    media = ({"kind": "video", "uri": str(path)},)
+            except Exception:
+                pass
         raise TrialCrashed(str(error), record("crashed")) from error
 
 

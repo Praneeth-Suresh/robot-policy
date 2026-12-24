@@ -9,8 +9,16 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from typing import Any, NoReturn
 
-from guided_streaming_policy.lab import adapters, doctor, exporter, gate, pairing, report, schema
+from guided_streaming_policy.lab import (
+    adapters,
+    doctor,
+    exporter,
+    gate,
+    pairing,
+    schema,
+)
 from guided_streaming_policy.lab.adapters import format_policy_rows, load_pins
+from guided_streaming_policy.lab.cli_report import report_file
 from guided_streaming_policy.lab.cli_tasks import add_tasks_parser, run_tasks
 from guided_streaming_policy.lab.tasks import registry
 from guided_streaming_policy.lab.tasks.base import FixtureSet, TaskAdapter
@@ -110,6 +118,9 @@ def _add_run_parser(commands: argparse._SubParsersAction[LabArgumentParser], tas
     )
     parser.add_argument("--comparison", type=Path, required=True, help="Comparison JSON file.")
     parser.add_argument("--variant", choices=("baseline", "candidate"), required=True)
+    parser.add_argument("--no-video", action="store_true", help="Disable rollout video capture.")
+    parser.add_argument("--video-panels", type=int, choices=(1, 2, 4, 8), default=2,
+                        help="Number of rollout videos per grid (default: 2).")
     parser.add_argument("--slurm-profile", type=Path, help="Submit using a Slurm JSON profile.")
     parser.add_argument("--slurm-dry-run", action="store_true", help="Preview Slurm submission.")
     parser.add_argument("--out", type=Path, help="Output directory "
@@ -176,16 +187,6 @@ def _add_demo_parser(commands: argparse._SubParsersAction[LabArgumentParser]) ->
     parser.add_argument("--task", default="pusht", help="Task adapter name (default: pusht).")
 
 
-def _report_file(compare_path: Path, gate_path: Path | None, out: Path | None) -> Path:
-    comparison = report.load_result(compare_path)
-    result = report.load_result(gate_path, gate_result=True) if gate_path is not None else None
-    page = report.render_report(comparison, result, base_dir=compare_path.parent)
-    directory = out if out is not None else Path("out/report") / comparison["comparison"]["name"]
-    output = directory / "report.html"
-    adapters.write_report_file(output, page)
-    return output
-
-
 def _require_known_conditions(task: str, conditions: Iterable[str]) -> None:
     """Refuse conditions the task pack does not declare, listing the supported names."""
     try:
@@ -223,7 +224,7 @@ def _compare_document(
 
 
 def _run_report(args: argparse.Namespace) -> int:
-    output = _report_file(args.compare_json, args.gate, args.out)
+    output = report_file(args.compare_json, args.gate, args.out)
     sys.stdout.write(f"report.html: {output}\n")
     return _EXIT_OK
 
@@ -257,9 +258,13 @@ def _run_export(args: argparse.Namespace) -> int:
     out = args.out if args.out is not None else exporter.default_out_dir(
         args.comparison, args.variant)
     command = f"gsp lab run --comparison {args.comparison} --variant {args.variant} --out {out}"
+    command += f" --video-panels {args.video_panels}"
+    if args.no_video:
+        command += " --no-video"
     with redirect_stdout(sys.stderr):
         exporter.export_variant(adapter, args.comparison, args.variant, out, command=command,
-                                log=_log_trial)
+                                log=_log_trial, video=not args.no_video,
+                                video_panels=args.video_panels)
     sys.stdout.write(f"run: {out} ({len(config.conditions) * len(config.seeds)} trials)\n")
     return _EXIT_OK
 
@@ -338,7 +343,7 @@ def _run_demo(args: argparse.Namespace, adapter: TaskAdapter) -> int:
     _, comparison = _compare_document(scenario / "baseline", scenario / "candidate",
                                        scenario / "comparison.json", out / "compare")
     result = _gate_document(comparison, scenario / "gate.json", out / "gate")
-    page = _report_file(comparison, out / "gate/gate.json", out / "report")
+    page = report_file(comparison, out / "gate/gate.json", out / "report")
     lines = ["== Gate (synthetic fixture, not a benchmark) ==", gate.render_verdict(result),
              f"report.html: {page}"]
     if result["regressions"]:

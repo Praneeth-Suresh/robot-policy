@@ -160,3 +160,15 @@ class OutcomeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class RecordingVideoTests(unittest.TestCase):
+    def test_capture_can_be_enabled_only_for_guided_rollout(self) -> None:
+        wrapper = FakeWrapper()
+        frames = []
+        recorder = recording.RecordingWrapper(wrapper, "can")
+        recorder.reset()
+        recorder.step(ACTION)
+        recorder.capture = frames.append
+        recorder.reset()
+        recorder.step(ACTION)
+        self.assertEqual(frames, ["image", "image"])

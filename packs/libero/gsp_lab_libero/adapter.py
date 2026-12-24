@@ -42,6 +42,7 @@ def specifications() -> Any:
 
 
 class LiberoTask:
+    supports_video = True
     name = "libero"
     contract_version = CONTRACT_VERSION
 

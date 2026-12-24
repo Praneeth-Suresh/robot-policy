@@ -1,0 +1,12 @@
+{
+  "schema_version": "0.1",
+  "name": "pusht_steg_video",
+  "task": "pusht",
+  "simulator_version": "7.2.0",
+  "matrix": {"conditions": ["static"], "seeds": [0, 1]},
+  "variants": {
+    "baseline": {"policy": "pusht/steg", "overrides": {"guidance_scale": 0.0}},
+    "candidate": {"policy": "pusht/steg"}
+  },
+  "intended_differences": ["overrides.guidance_scale"]
+}

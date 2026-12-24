@@ -71,6 +71,7 @@ class RecordingWrapper:
         self._condition = condition
         self._observation: list[float] = []
         self._seed: int | None = None
+        self.capture: Any = None
         self.segments: list[Segment] = []
 
     def __getattr__(self, name: str) -> Any:
@@ -89,6 +90,8 @@ class RecordingWrapper:
         self._observation = _plain(observation)
         state = _plain(self._wrapper.env.get_state()["states"])
         self.segments.append(Segment(reset_fingerprint(self._observation, state)))
+        if self.capture is not None:
+            self.capture(self._wrapper.render())
         return observation
 
     def step(self, action: Any) -> Any:
@@ -111,4 +114,6 @@ class RecordingWrapper:
         })
         segment.terminated = bool(done)
         self._observation = _plain(observation)
+        if self.capture is not None:
+            self.capture(self._wrapper.render())
         return result

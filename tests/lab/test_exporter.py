@@ -40,6 +40,82 @@ class ExporterTests(unittest.TestCase):
                                        command="test", created_at=_CREATED_AT,
                                        log=self.logs.append, **kwargs)
 
+    def test_video_capture_media_and_runtime_options(self) -> None:
+        requests: list[TrialRequest] = []
+
+        def capture(request: TrialRequest) -> TrialRecord:
+            from dataclasses import replace
+            requests.append(request)
+            assert request.video_path is not None
+            path = Path(request.video_path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"clip")
+            return replace(self.task.run_trial(request),
+                           media=({"kind": "video", "uri": str(path)},))
+
+        with patch("guided_streaming_policy.lab.exporter.video.compose_videos",
+                   return_value=[]) as compose:
+            out = self.export(runner=capture, video_panels=2)
+        self.assertTrue(all(Path(request.video_path or "").is_absolute() for request in requests))
+        self.assertEqual(schema.read_episode(out / "c1__seed0").manifest["media"],
+                         [{"kind": "video", "uri": "../videos/c1__seed0.mp4"}])
+        self.assertEqual(len(compose.call_args.args[0]), 2)
+        label = compose.call_args.args[0][0]["label"]
+        self.assertIn(requests[0].policy, label)
+        self.assertIn(requests[0].condition, label)
+        self.assertIn(f"seed={requests[0].seed}", label)
+        self.assertNotIn("video", json.loads((out / "resolved_config.json").read_text()))
+
+    def test_video_can_be_disabled(self) -> None:
+        requests: list[TrialRequest] = []
+        def capture(request: TrialRequest) -> TrialRecord:
+            requests.append(request)
+            return self.task.run_trial(request)
+        out = self.export(runner=capture, video=False)
+        self.assertTrue(all(request.video_path is None for request in requests))
+        self.assertNotIn("media", schema.read_episode(out / "c1__seed0").manifest)
+
+    def test_custom_media_uses_actual_path_for_manifest_and_grid(self) -> None:
+        def capture(request: TrialRequest) -> TrialRecord:
+            from dataclasses import replace
+            path = self.root / "custom" / f"{request.seed}.mp4"
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b"custom clip")
+            return replace(self.task.run_trial(request),
+                           media=({"kind": "video", "uri": str(path)},))
+        with patch("guided_streaming_policy.lab.exporter.video.compose_videos",
+                   return_value=[]) as compose:
+            out = self.export(runner=capture)
+        uri = schema.read_episode(out / "c1__seed0").manifest["media"][0]["uri"]
+        self.assertEqual((out / "c1__seed0" / uri).resolve(), self.root / "custom" / "0.mp4")
+        self.assertEqual(compose.call_args.args[0][0]["uri"], str(self.root / "custom" / "0.mp4"))
+
+    def test_disabled_video_ignores_custom_video_media(self) -> None:
+        def capture(request: TrialRequest) -> TrialRecord:
+            from dataclasses import replace
+            return replace(self.task.run_trial(request), media=(
+                {"kind": "video", "uri": "absent.mp4"},
+                {"kind": "image", "uri": "other.png"},
+            ))
+        with patch("guided_streaming_policy.lab.exporter.video.compose_videos") as compose:
+            out = self.export(runner=capture, video=False)
+        self.assertEqual(schema.read_episode(out / "c1__seed0").manifest["media"],
+                         [{"kind": "image", "uri": "other.png"}])
+        compose.assert_not_called()
+
+    def test_missing_reported_video_is_rejected(self) -> None:
+        def capture(request: TrialRequest) -> TrialRecord:
+            from dataclasses import replace
+            return replace(self.task.run_trial(request),
+                           media=({"kind": "video", "uri": "absent.mp4"},))
+        with self.assertRaisesRegex(exporter.SetupError, "video.*absent"):
+            self.export(runner=capture)
+
+    def test_invalid_video_panels_rejected_before_writing(self) -> None:
+        with self.assertRaisesRegex(exporter.SetupError, "video_panels"):
+            self.export(video_panels=3)
+        self.assertFalse((self.root / "run").exists())
+
     def test_full_export_validates_and_doctor_has_zero_errors(self) -> None:
         out = self.export()
         run = schema.read_run_manifest(out)
@@ -196,3 +272,21 @@ class ExporterTests(unittest.TestCase):
         with patch.object(self.task, "run_trial", side_effect=KeyboardInterrupt):
             with self.assertRaises(KeyboardInterrupt):
                 self.export()
+
+    def test_video_dependency_failure_precedes_output_and_trial(self) -> None:
+        self.task.supports_video = True
+        with patch("guided_streaming_policy.lab.exporter.video.check_available",
+                   side_effect=RuntimeError("Video capture requires Pillow")), \
+             patch.object(self.task, "run_trial", wraps=self.task.run_trial) as run_trial:
+            with self.assertRaisesRegex(exporter.SetupError, r"\[video\]"):
+                self.export()
+        self.assertFalse((self.root / "run").exists())
+        run_trial.assert_not_called()
+
+    def test_disabled_video_skips_dependency_check(self) -> None:
+        self.task.supports_video = True
+        with patch("guided_streaming_policy.lab.exporter.video.check_available",
+                   side_effect=RuntimeError("missing")) as check:
+            out = self.export(video=False)
+        self.assertTrue((out / "run_manifest.json").exists())
+        check.assert_not_called()

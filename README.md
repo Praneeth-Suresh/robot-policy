@@ -292,7 +292,7 @@ doctor.json: out/doctor-corrupt/doctor.json
 
 - **What it does:** runs one variant of a comparison in the simulator for every listed condition and seed, and records one episode trace per trial, including failures, truncations and crashes.
 - **When to use it:** after you commit the comparison config and before you look at any result. Run `--variant baseline` and `--variant candidate`.
-- **Usage:** `gsp lab run --comparison COMPARISON --variant {baseline,candidate} [--out OUT]`
+- **Usage:** `gsp lab run --comparison COMPARISON --variant {baseline,candidate} [--out OUT] [--no-video] [--video-panels {1,2,4,8}]`
 - **Needs the simulator.** Push-T assets: the `pusht` extra (see [Setup and assets](#setup-and-assets)), `Push-T/data/pusht_cchi_v7_replay.zarr.zip`, and the checkpoints of the selected policy (`Push-T/checkpoints/`). Not runnable offline. The default Push-T run path is unchanged: the lab wraps the unmodified runners.
 
 | Option | Required | Default | Meaning |
@@ -300,6 +300,8 @@ doctor.json: out/doctor-corrupt/doctor.json
 | `--comparison` | required | none | Comparison config (JSON) |
 | `--variant` | required | none | `baseline` or `candidate` |
 | `--out` | optional | `out/runs/<comparison name>/<variant>` | Run directory; must be empty or absent |
+| `--no-video` | optional | false | Disable rollout video capture and composition |
+| `--video-panels` | optional | 2 | Number of labeled rollout panels per grid: 1, 2, 4 or 8 |
 | `--slurm-profile` | optional | none | Queue on the local or SSH Slurm host specified by this JSON profile; see [Slurm setup](docs/lab/slurm.md) |
 | `--slurm-dry-run` | optional | false | Preview submission without connecting; requires a Slurm profile |
 
@@ -866,6 +868,7 @@ Verdict order: invalid input or coverage beyond the limits gives exit 2; a requi
 | [Baseline](docs/lab/baseline.md) | What the Push-T code really exposes, with source references |
 | [Real run](docs/lab/real-run.md) | The validation runs of the reference policies |
 | [Decisions](docs/lab/decisions.md) | Assumptions, alternatives, brand rationale, removal manifest |
+| [Video rollouts](docs/lab/video-rollouts.md) | Setup and commands for visual policy comparisons |
 | [Robomimic task pack](docs/lab/robomimic.md) | What the Robomimic scripts really do, with source references; the pack's decisions, gate configuration and limitations |
 | [Adding a simulator](docs/lab/adding-a-task.md) | The task-pack contract, the two ways to ship a pack, the steps and exit checks, and the Robomimic risks |
 | [Push-T notes](docs/push-t-notes.md) | Physics semantics, CPU-only install, download hosts, guidance caveats, sampler results |
@@ -928,13 +931,7 @@ UV_PROJECT_ENVIRONMENT=.venv-robomimic uv sync --locked --extra robomimic
 
 The `dev` extra (`--extra dev`) adds the lab's lint, type and dead-code tools: `ruff`, `mypy`, `vulture` and `jsonschema`.
 
-The current lockfile combines Transformers 4.41.2 with `huggingface-hub==1.33.0`, which fails when the Robomimic runner imports Diffusers. Until the lockfile is corrected, install a compatible Hub version outside the project directory so the project override is not reapplied:
-
-```bash
-(cd /tmp && uv pip install --python "$OLDPWD/.venv-robomimic/bin/python" 'huggingface-hub==0.36.0')
-```
-
-Repeat that command after each Robomimic `uv sync`. This is an environment-only workaround, not a change to the lockfile. Robomimic uses the bundled MuJoCo 3.4 runtime and Robosuite 1.5.2. For headless Linux rendering, install OSMesa and related libraries, then set `MUJOCO_GL=osmesa` before starting Python:
+Robomimic uses the bundled MuJoCo 3.4 runtime and Robosuite 1.5.2. For headless Linux rendering, install OSMesa and related libraries, then set `MUJOCO_GL=osmesa` before starting Python:
 
 ```bash
 sudo apt install -y build-essential cmake patchelf libosmesa6-dev \

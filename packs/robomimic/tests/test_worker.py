@@ -14,6 +14,7 @@ from unittest import mock
 from gsp_lab_robomimic import trial, worker
 from test_recording import FakeWrapper
 
+from guided_streaming_policy.lab import video as video_module
 from guided_streaming_policy.lab.tasks.base import TrialCrashed, TrialRequest
 
 HAS_NUMPY = importlib.util.find_spec("numpy") is not None
@@ -63,9 +64,29 @@ class RunHookTests(unittest.TestCase):
         original = FakeWrapper()
         module = fake_module("inference.inference_si", SI_SOURCE, original)
         module.FAIL = True
-        with self.assertRaisesRegex(RuntimeError, "runner failed"):
+        with self.assertRaisesRegex(TrialCrashed, "runner failed"):
             self.run_hook(module)
         self.assertIs(module.wrapper, original)
+
+    def test_renderer_error_retains_recorded_steps(self) -> None:
+        original = FakeWrapper()
+        def fail_render():
+            if original.count:
+                raise RuntimeError("render failed")
+            return "image"  # the recorder is a mock, so the frame's type does not matter
+        original.render = fail_render
+        module = fake_module("inference.inference_si", SI_SOURCE, original)
+        request = {"policy": "robomimic/si", "settings": {"sigma_infer": 0.0},
+                   "condition": "can", "seed": 7, "video_path": "/tmp/frames.mp4"}
+        video = mock.Mock()
+        with mock.patch.dict(sys.modules, {"inference.inference_si": module}), \
+                mock.patch.object(worker, "_seed"), \
+                mock.patch.object(sys.modules[video_module.__name__], "FrameRecorder",
+                                  return_value=video):
+            with self.assertRaises(TrialCrashed) as caught:
+                worker._run(request)
+        self.assertEqual(len(caught.exception.record.steps), 1)
+        self.assertIn("render failed", str(caught.exception))
 
     def test_recording_does_not_change_what_reaches_the_environment(self) -> None:
         recorded, unrecorded = FakeWrapper(), FakeWrapper()
@@ -128,8 +149,86 @@ class ObstacleTests(unittest.TestCase):
         self.assertEqual(len(record.geometry["obstacles"][0]["position"]), 3)
         module.UNGUIDED_MAX = 0.0
         with mock.patch.dict(sys.modules, {"inference.inference_steg": module}), \
-                mock.patch.object(worker, "_seed"), self.assertRaises(worker.SeedSkipped):
-            worker._run(request)
+                mock.patch.object(worker, "_seed"):
+            failed_baseline_record = worker._run(request)
+        self.assertFalse(failed_baseline_record.native["unguided_success"])
+        self.assertEqual(failed_baseline_record.native["unguided_max_reward"], 0.0)
+
+
+    def test_guided_failures_keep_only_guided_segments_with_or_without_video(self) -> None:
+        import numpy
+
+        source = """
+        def run_ssip_teg_inference(obstacle_pos_phys, collect_trajectory=False, **kwargs):
+            if collect_trajectory:
+                wrapper.reset()
+                wrapper.step(ACTION)
+                return [], 1.0, numpy.arange(300.0).reshape(100, 3), False
+            if AFTER_RESET:
+                wrapper.reset()
+                wrapper.step(ACTION)
+            raise RuntimeError("guided failed")
+        """
+        settings = {"guidance_scale": 10, "activation_dist": 0.3, "N_ensemble": 32,
+                    "update_interval": 1, "K_horizon": 4}
+        for after_reset in (False, True):
+            records = []
+            for enabled in (False, True):
+                module = fake_module("inference.inference_steg", source, FakeWrapper(),
+                                     numpy=numpy, AFTER_RESET=after_reset)
+                request = {"policy": "robomimic/steg", "settings": settings, "condition": "can",
+                           "seed": 1}
+                if enabled:
+                    request["video_path"] = "/tmp/test-rollout.mp4"
+                video = mock.Mock()
+                video.close.return_value = None
+                with mock.patch.dict(sys.modules, {"inference.inference_steg": module}), \
+                        mock.patch.object(video_module, "FrameRecorder", return_value=video):
+                    with self.assertRaises(Exception) as caught:
+                        worker._run(request)
+                records.append(caught.exception.record if isinstance(caught.exception, TrialCrashed)
+                               else None)
+            if after_reset:
+                self.assertEqual(records[0].steps, records[1].steps)
+                self.assertEqual(len(records[0].steps), 1)
+            else:
+                self.assertEqual(records, [None, None])
+
+    def test_video_request_keeps_failed_unguided_seed_for_guided_evidence(self) -> None:
+        import numpy
+
+        source = """
+        def run_ssip_teg_inference(obstacle_pos_phys, collect_trajectory=False, **kwargs):
+            wrapper.reset()
+            for _ in range(3):
+                wrapper.step(ACTION)
+            if collect_trajectory:
+                return [], 0.0, numpy.arange(300.0).reshape(100, 3), False
+            return [], 1.0, [], False
+        """
+        module = fake_module("inference.inference_steg", source, FakeWrapper(), numpy=numpy)
+        settings = {"guidance_scale": 10, "activation_dist": 0.3, "N_ensemble": 32,
+                    "update_interval": 1, "K_horizon": 4}
+        request = {"policy": "robomimic/steg", "settings": settings, "condition": "can",
+                   "seed": 1, "video_path": "/tmp/test-rollout.mp4"}
+        video = mock.Mock()
+        video.close.return_value = Path(request["video_path"])
+        numpy.random.seed(1)
+        with mock.patch.dict(sys.modules, {"inference.inference_steg": module}), \
+                mock.patch.object(sys.modules[video_module.__name__], "FrameRecorder",
+                                  return_value=video):
+            record = worker._run(request)
+        self.assertEqual(record.native["unguided_max_reward"], 0.0)
+        self.assertEqual(len(record.steps), 3)
+        self.assertEqual(video.append.call_count, 4)
+        request.pop("video_path")
+        numpy.random.seed(1)
+        with mock.patch.dict(sys.modules, {"inference.inference_steg": module}):
+            without_video = worker._run(request)
+        self.assertEqual(video.append.call_count, 4)
+        self.assertEqual(record.steps, without_video.steps)
+        self.assertEqual(record.native, without_video.native)
+        self.assertEqual(record.native_success, without_video.native_success)
 
 
 class TrialProcessTests(unittest.TestCase):

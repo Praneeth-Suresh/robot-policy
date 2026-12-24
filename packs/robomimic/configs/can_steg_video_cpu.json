@@ -1,0 +1,12 @@
+{
+  "schema_version": "0.1",
+  "name": "robomimic_can_steg_video_cpu",
+  "task": "robomimic",
+  "simulator_version": "1.5.2",
+  "matrix": {"conditions": ["can"], "seeds": [0, 1]},
+  "variants": {
+    "baseline": {"policy": "robomimic/steg", "overrides": {"N_ensemble": 4, "K_horizon": 1, "update_interval": 4, "guidance_scale": 0.0}},
+    "candidate": {"policy": "robomimic/steg", "overrides": {"N_ensemble": 4, "K_horizon": 1, "update_interval": 4, "guidance_scale": 10.0}}
+  },
+  "intended_differences": ["overrides.guidance_scale"]
+}

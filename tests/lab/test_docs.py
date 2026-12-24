@@ -27,6 +27,7 @@ _EXPECTED_PAGES = {
     "robomimic.md",
     "schema.md",
     "slurm.md",
+    "video-rollouts.md",
 }
 _LINK = re.compile(r'(!?)\[([^\]\n]*)\]\((<[^>\n]+>|[^\s)]+)(?:\s+"[^"\n]*")?\)')
 _HEADING = re.compile(r"^#{1,6}\s+(.+?)(?:\s+#+)?\s*$")
