@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gsp-lab-libero"
+version = "0.2.0"
+description = "Experimental LIBERO task pack and external VLA adapters for Policy Trace Lab"
+requires-python = ">=3.10"
+dependencies = ["guided-streaming-policy>=0.2"]
+
+[project.entry-points."gsp_lab.tasks"]
+libero = "gsp_lab_libero.adapter:LiberoTask"
+
+[tool.setuptools.packages.find]
+include = ["gsp_lab_libero*"]
+
+[tool.setuptools.package-data]
+gsp_lab_libero = ["pins.json", "fixtures/**/*.json", "fixtures/**/*.jsonl"]

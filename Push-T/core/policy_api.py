@@ -45,7 +45,7 @@ def make_scheduler(sampler="ddpm"):
 
 
 def sample_actions(net, scheduler, global_cond, *, steps, pred_horizon=16, action_dim=2,
-                   generator=None, guide=None):
+                   generator=None, guide=None, noise_guide=None):
     """Denoise ``global_cond.shape[0]`` chunks; returns normalised actions (B, Tp, A)."""
     import torch
 
@@ -56,6 +56,9 @@ def sample_actions(net, scheduler, global_cond, *, steps, pred_horizon=16, actio
     with torch.no_grad():
         for k in scheduler.timesteps:
             eps = net(sample=x_t, timestep=k, global_cond=global_cond)
+            if noise_guide is not None:
+                alpha = scheduler.alphas_cumprod[k].to(device)
+                eps = eps - (1 - alpha).sqrt() * noise_guide(x_t, k)
             kwargs = {} if generator is None else {"generator": generator}
             x_next = scheduler.step(model_output=eps, timestep=k, sample=x_t, **kwargs).prev_sample
             if guide is not None:
@@ -103,7 +106,7 @@ class Policy:
         return tensor.flatten(start_dim=1)
 
     def sample(self, obs_history, n=1, seed=None, cond=None, guide=None, sampler="ddpm",
-               num_inference_steps=None):
+               num_inference_steps=None, noise_guide=None):
         """Draw ``n`` action chunks per history. (To, 5) in gives (n, Tp, 2); (B, To, 5)
         in gives (B, n, Tp, 2). Output is in env units."""
         import torch
@@ -117,7 +120,7 @@ class Policy:
             generator = torch.Generator(device=self._device).manual_seed(int(seed))
         steps = _TRAIN_STEPS if num_inference_steps is None else int(num_inference_steps)
         chunks = sample_actions(self._net, make_scheduler(sampler), cond_vec, steps=steps,
-                                generator=generator, guide=guide)
+                                generator=generator, guide=guide, noise_guide=noise_guide)
         actions = unnormalize_data(chunks.cpu().numpy(), stats=self._stats["action"])
         shaped = actions.reshape(-1, n, *actions.shape[1:])
         return shaped if batched else shaped[0]

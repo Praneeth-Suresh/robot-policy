@@ -1,4 +1,7 @@
 import argparse
+import subprocess
+import sys
+from pathlib import Path
 
 from guided_streaming_policy.doctor import render_environment_report
 from guided_streaming_policy import pusht_legacy, robomimic_legacy
@@ -34,6 +37,8 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Print the command that would be executed without running it.",
     )
+    run_parser.add_argument("--slurm-profile", type=Path, help="Submit using a Slurm JSON profile.")
+    run_parser.add_argument("--slurm-dry-run", action="store_true", help="Preview Slurm submission.")
 
     return parser
 
@@ -58,8 +63,30 @@ def _handle_run(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    arguments = list(sys.argv[1:] if argv is None else argv)
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(arguments)
+
+    profile = getattr(args, "slurm_profile", None)
+    preview = getattr(args, "slurm_dry_run", False)
+    if preview and profile is None:
+        sys.stderr.write("--slurm-dry-run requires --slurm-profile\n")
+        return 2
+    if profile is not None:
+        from guided_streaming_policy import slurm
+
+        worker_arguments = []
+        iterator = iter(arguments)
+        for argument in iterator:
+            if argument == "--slurm-profile":
+                next(iterator)
+            elif argument != "--slurm-dry-run" and not argument.startswith("--slurm-profile="):
+                worker_arguments.append(argument)
+        try:
+            return slurm.execute(slurm.prepare(profile, worker_arguments), dry_run=preview)
+        except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+            sys.stderr.write(f"Cannot submit Slurm job: {error}\n")
+            return 2
 
     if args.command == "lab":
         return run_lab(args)

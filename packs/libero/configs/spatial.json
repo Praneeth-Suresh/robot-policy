@@ -1,0 +1,12 @@
+{
+  "schema_version": "0.1",
+  "name": "libero_spatial_pi05_comparison",
+  "task": "libero",
+  "simulator_version": "0.1.6",
+  "matrix": {"conditions": ["libero_spatial_0"], "seeds": [0, 1, 2]},
+  "variants": {
+    "baseline": {"policy": "libero/pi05"},
+    "candidate": {"policy": "libero/pi05_lerobot"}
+  },
+  "intended_differences": ["policy"]
+}

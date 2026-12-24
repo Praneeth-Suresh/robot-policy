@@ -22,6 +22,7 @@ from guided_streaming_policy.lab.metrics import derived_metrics
 from guided_streaming_policy.lab.tasks.base import TrialCrashed, TrialRecord, TrialRequest
 
 __all__ = [
+    "working_directory",
     "STATIC_OBSTACLE_NORM", "MAX_STEPS", "OBSTACLE_RADIUS_PX", "RecordingEnv",
     "reset_fingerprint", "run_pusht_trial",
 ]
@@ -104,7 +105,7 @@ class RecordingEnv:
 
 
 @contextmanager
-def _working_directory(root: Path) -> Iterator[None]:
+def working_directory(root: Path) -> Iterator[None]:
     directory = str(root.resolve() / "Push-T")
     if directory not in sys.path:
         sys.path.insert(0, directory)
@@ -123,7 +124,7 @@ def _physics(module: ModuleType, condition: str) -> Iterator[None]:
     if condition == "static":
         yield
         return
-    # Push-T is on sys.path inside _working_directory
+    # Push-T is on sys.path inside working_directory
     named_physics = importlib.import_module("core.physics").named_physics
 
     env = module.env
@@ -234,7 +235,7 @@ def run_pusht_trial(request: TrialRequest, root: Path) -> TrialRecord:
     recorder = None
     geometry = None
     try:
-        with _working_directory(root):
+        with working_directory(root):
             adapter = PushTTask(root)
             adapters.validate_conditions(adapter, (request.condition,), require_runnable=True)
             spec = adapters.find_policy(adapter, request.policy)

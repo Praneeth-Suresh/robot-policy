@@ -1,0 +1,55 @@
+{
+  "action_schema": {
+    "convention": "delta",
+    "fields": {
+      "command": {
+        "dtype": "float32",
+        "frame": "robosuite_world",
+        "shape": [
+          7
+        ],
+        "units": "normalized OSC delta pose and gripper command"
+      }
+    }
+  },
+  "dataset": {
+    "checksum": "fixture",
+    "name": "synthetic-contract-fixture",
+    "revision": "fixture"
+  },
+  "episode_id": "first",
+  "fields_present": [
+    "obs",
+    "action_executed"
+  ],
+  "kind": "demonstration",
+  "observation_schema": {
+    "fields": {
+      "state": {
+        "dtype": "float32",
+        "frame": "robosuite_world",
+        "shape": [
+          8
+        ],
+        "units": "eef m, axis-angle rad, gripper m"
+      }
+    }
+  },
+  "provenance": {
+    "command": "build_fixtures.py",
+    "created_at": "2026-01-01T00:00:00Z",
+    "git_commit": "fixture",
+    "tool_version": "fixture"
+  },
+  "schema_version": "0.1",
+  "source_episode_id": "source-0",
+  "split": null,
+  "split_source": "none",
+  "synthetic": true,
+  "task": "libero",
+  "timebase": {
+    "dt": 0.05,
+    "mode": "fixed_dt",
+    "unit": "s"
+  }
+}

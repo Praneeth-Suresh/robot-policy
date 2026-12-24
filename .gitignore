@@ -8,6 +8,7 @@ __pycache__/
 .DS_Store
 
 .venv/
+.venv-vla/
 venv/
 build/
 dist/

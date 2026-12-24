@@ -1,0 +1,32 @@
+{
+  "intended_differences": [
+    "policy",
+    "overrides.max_steps"
+  ],
+  "matrix": {
+    "conditions": [
+      "libero_spatial_0"
+    ],
+    "seeds": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  "name": "truncated",
+  "schema_version": "0.1",
+  "simulator_version": "0.1.6",
+  "task": "libero",
+  "variants": {
+    "baseline": {
+      "policy": "libero/pi0"
+    },
+    "candidate": {
+      "overrides": {
+        "max_steps": 1
+      },
+      "policy": "libero/pi0"
+    }
+  }
+}
