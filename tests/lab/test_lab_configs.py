@@ -22,6 +22,18 @@ class CheckedInConfigTests(unittest.TestCase):
             resolve_policy_config(spec, variant.overrides)
         self.assertEqual(config.seeds, (0, 1, 2, 3, 4))
 
+    def test_video_comparisons_change_only_guidance(self) -> None:
+        for path in ("lab/comparisons/pusht_steg_video.json",
+                     "packs/robomimic/configs/can_steg_video.json"):
+            with self.subTest(path=path):
+                config = schema.load_comparison_config(REPO_ROOT / path)
+                baseline, candidate = config.variants["baseline"], config.variants["candidate"]
+                self.assertEqual(config.seeds, (0, 1))
+                self.assertEqual(baseline.policy, candidate.policy)
+                self.assertEqual(baseline.overrides, {"guidance_scale": 0.0})
+                self.assertEqual(candidate.overrides, {})
+                self.assertEqual(config.intended_differences, ("overrides.guidance_scale",))
+
     def test_gate_loads_and_requires_every_declared_pair(self) -> None:
         gate = schema.load_gate_config(GATE)
         comparison = schema.load_comparison_config(COMPARISON)

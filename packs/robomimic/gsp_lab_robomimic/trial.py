@@ -16,6 +16,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from gsp_lab_robomimic.policies import base_condition
 from guided_streaming_policy.lab.tasks.base import TrialCrashed, TrialRecord, TrialRequest
 
 __all__ = ["TRIAL_TIMEOUT_SECONDS", "record_from_document", "run_robomimic_trial"]
@@ -31,13 +32,16 @@ def record_from_document(document: dict[str, Any]) -> TrialRecord:
         steps=tuple(document["steps"]), reset_state_fingerprint=document["reset_state_fingerprint"],
         native_success=document["native_success"], terminated=document["terminated"],
         truncated=document["truncated"], reason=document["reason"], native=document["native"],
-        geometry=document["geometry"], fields_present=tuple(document["fields_present"]))
+        geometry=document["geometry"], fields_present=tuple(document["fields_present"]),
+        media=tuple(document.get("media", ())))
 
 
 def _environment(request: TrialRequest) -> dict[str, str]:
     pack_parent = str(Path(__file__).resolve().parents[1])
     existing = os.environ.get("PYTHONPATH")
-    return {**os.environ, "TASK": request.condition,
+    return {**os.environ, "TASK": base_condition(request.condition),
+            "GSP_ROBOMIMIC_CONDITION": request.condition,
+            "GSP_ROBOMIMIC_SEED": str(request.seed),
             "MUJOCO_GL": os.environ.get("MUJOCO_GL", _RENDER_BACKEND),
             "PYTHONPATH": f"{pack_parent}{os.pathsep}{existing}" if existing else pack_parent}
 
@@ -48,7 +52,9 @@ def _outcome(done: subprocess.CompletedProcess[str], result: Path) -> dict[str, 
         raise TrialCrashed(f"worker exited with code {done.returncode} and wrote no result: {tail}")
     document: dict[str, Any] = json.loads(result.read_text(encoding="utf-8"))
     if "error" in document:
-        raise TrialCrashed(f"{document['error']} (worker output: {tail})")
+        partial = document.get("record")
+        raise TrialCrashed(f"{document['error']} (worker output: {tail})",
+                           record_from_document(partial) if partial else None)
     record: dict[str, Any] = document["record"]
     return record
 
@@ -59,7 +65,8 @@ def run_robomimic_trial(request: TrialRequest, root: Path) -> TrialRecord:
         request_file, result_file = Path(temporary) / "request.json", Path(temporary) / "out.json"
         request_file.write_text(json.dumps({
             "policy": request.policy, "settings": request.settings, "condition": request.condition,
-            "seed": request.seed, "root": str(root)}), encoding="utf-8")
+            "seed": request.seed, "root": str(root), "video_path": request.video_path}),
+            encoding="utf-8")
         try:
             done = subprocess.run(
                 [sys.executable, "-m", "gsp_lab_robomimic.worker", str(request_file),

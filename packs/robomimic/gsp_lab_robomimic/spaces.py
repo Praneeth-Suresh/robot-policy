@@ -11,6 +11,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
+from gsp_lab_robomimic.policies import base_condition
+
 __all__ = [
     "CONTROL_DT_SECONDS", "action_schema", "action_record", "observation_record",
     "observation_schema", "timebase",
@@ -67,8 +69,7 @@ def observation_record(
     eef_quat: Sequence[float], gripper_qpos: Sequence[float],
 ) -> dict[str, Any]:
     """Build one step's `obs` from the Robomimic `object` vector and the proprioception."""
-    if condition not in _OBJECT_POS_AT:
-        raise ValueError(f"Unknown condition {condition!r}")
+    condition = base_condition(condition)
     pos_at, quat_at = _OBJECT_POS_AT[condition], _OBJECT_QUAT_AT[condition]
     rel_at = _OBJECT_TO_EEF_AT[condition]
     if len(gripper_qpos) != _GRIPPER_VALUES:

@@ -16,7 +16,7 @@ from typing import Any
 from gsp_lab_robomimic import spaces
 from guided_streaming_policy.lab import schema
 
-__all__ = ["RecordingWrapper", "Segment", "reset_fingerprint"]
+__all__ = ["RecordingWrapper", "Segment", "reset_fingerprint", "physical_contacts"]
 
 _PROPRIOCEPTION_VALUES = 9  # eef_pos 3, eef_quat 4, gripper_qpos 2
 _FINGERPRINT_DECIMALS = 6
@@ -36,10 +36,14 @@ def _plain(values: Any) -> list[float]:
     return [float(value) for value in (values.tolist() if hasattr(values, "tolist") else values)]
 
 
-def reset_fingerprint(observation: Sequence[float], state: Sequence[float]) -> str:
-    """Hash the reset observation and the full simulator state, rounded to six decimals."""
+def reset_fingerprint(
+    observation: Sequence[float], state: Sequence[float], geometry: Sequence[float] = (),
+) -> str:
+    """Hash reset observation, simulator state, and any physical scene geometry."""
     rounded = [[round(float(value), _FINGERPRINT_DECIMALS) for value in part]
                for part in (observation, state)]
+    if geometry:
+        rounded.append([round(float(value), _FINGERPRINT_DECIMALS) for value in geometry])
     return schema.sha256_json(rounded)
 
 
@@ -63,6 +67,18 @@ def _success(info: Any) -> bool:
     return bool(flag.get("task")) if isinstance(flag, dict) else False
 
 
+def physical_contacts(sim: Any) -> list[dict[str, str]]:
+    """Return MuJoCo contacts involving a physical clutter geometry."""
+    contacts = []
+    for index in range(sim.data.ncon):
+        contact = sim.data.contact[index]
+        names = [sim.model.geom_id2name(int(item)) or "" for item in (contact.geom1, contact.geom2)]
+        for index in (0, 1):
+            if names[index].startswith("gsp_clutter_"):
+                contacts.append({"obstacle": names[index], "other": names[1 - index]})
+    return contacts
+
+
 class RecordingWrapper:
     """Delegate to the real wrapper and keep one `Segment` per reset."""
 
@@ -71,6 +87,7 @@ class RecordingWrapper:
         self._condition = condition
         self._observation: list[float] = []
         self._seed: int | None = None
+        self.capture: Any = None
         self.segments: list[Segment] = []
 
     def __getattr__(self, name: str) -> Any:
@@ -88,7 +105,16 @@ class RecordingWrapper:
         observation = self._wrapper.reset()
         self._observation = _plain(observation)
         state = _plain(self._wrapper.env.get_state()["states"])
-        self.segments.append(Segment(reset_fingerprint(self._observation, state)))
+        geometry = []
+        if self._condition.endswith("_hard"):
+            model = self._wrapper.sim.model
+            for index in (0, 1):
+                geom = model.geom_name2id(f"gsp_clutter_{index}")
+                geometry.extend(_plain(model.geom_pos[geom]))
+                geometry.extend(_plain(model.geom_size[geom]))
+        self.segments.append(Segment(reset_fingerprint(self._observation, state, geometry)))
+        if self.capture is not None:
+            self.capture(self._wrapper.render())
         return observation
 
     def step(self, action: Any) -> Any:
@@ -101,14 +127,19 @@ class RecordingWrapper:
         observation, reward, done, info = result
         width = len(before) - _PROPRIOCEPTION_VALUES
         index = len(segment.steps)
+        step_info: dict[str, Any] = {"is_success": _success(info)}
+        if self._condition.endswith("_hard"):
+            step_info["physical_contacts"] = physical_contacts(self._wrapper.sim)
         segment.steps.append({
             "step": index, "t": round(index * spaces.CONTROL_DT_SECONDS, _TIME_DECIMALS),
             "obs": spaces.observation_record(
                 self._condition, before[:width], before[width:width + 3],
                 before[width + 3:width + 7], before[width + 7:width + 9]),
             "action_executed": spaces.action_record(command),
-            "reward": float(reward), "info": {"is_success": _success(info)},
+            "reward": float(reward), "info": step_info,
         })
         segment.terminated = bool(done)
         self._observation = _plain(observation)
+        if self.capture is not None:
+            self.capture(self._wrapper.render())
         return result

@@ -99,3 +99,27 @@ class LiberoIntegrationTests(unittest.TestCase):
         for value in ("libero_spatial_10", "bad_0", "libero_spatial_-1"):
             with self.assertRaises(ValueError):
                 runner.parse_condition(value)
+
+    def test_video_captures_rotated_initial_and_post_step_images(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        frames = []
+        class Video:
+            def __init__(self, path, fps):
+                self.path, self.fps = path, fps
+            def append(self, frame):
+                frames.append(frame.copy())
+            def close(self, success, _label):
+                self.success = success
+                return self.path
+        with TemporaryDirectory() as directory, patch(
+            "guided_streaming_policy.lab.video.FrameRecorder", Video
+        ):
+            req = TrialRequest("libero/pi0", {"max_steps": 3}, "libero_spatial_0", 7,
+                               video_path=str(Path(directory) / "rollout.mp4"))
+            record = runner.rollout(
+                Environment(), lambda _obs: np.zeros(7), observation(), req, "pick")
+        self.assertEqual(len(frames), 3)
+        np.testing.assert_array_equal(frames[0][0, 0], [9, 10, 11])
+        self.assertEqual(record.media[0]["kind"], "video")

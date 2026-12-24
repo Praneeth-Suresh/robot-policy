@@ -5,12 +5,13 @@ names describe the run index, never policy identity or reproducibility hashes.
 """
 
 import importlib
+import os
 from collections.abc import Callable
 from pathlib import Path
 from time import perf_counter
 from typing import Any, cast
 
-from guided_streaming_policy.lab import adapters, schema
+from guided_streaming_policy.lab import adapters, schema, video
 from guided_streaming_policy.lab.tasks.base import (
     TaskAdapter,
     TrialCrashed,
@@ -150,6 +151,8 @@ def _episode(
         "seed": request.seed, "reset_state_fingerprint": record.reset_state_fingerprint,
         "outcome": outcome, **metadata,
     }
+    if record.media:
+        manifest["media"] = list(record.media)
     if record.geometry is not None:
         manifest["geometry"] = record.geometry
     return schema.Episode(manifest, record.steps)
@@ -159,15 +162,40 @@ def _export_cells(
     adapter: TaskAdapter, config: schema.ComparisonConfig, resolved: dict[str, Any],
     hook: Callable[[TrialRequest], TrialRecord], out_dir: Path,
     metadata: dict[str, Any], log: Callable[[str], None],
+    capture_video: bool, video_panels: int,
 ) -> list[dict[str, Any]]:
     cells = []
+    clips: list[dict[str, Any]] = []
     for condition in config.conditions:
         for seed in config.seeds:
-            request = TrialRequest(resolved["policy"], dict(resolved["settings"]), condition, seed)
+            episode_id = f"{condition}__seed{seed}"
+            video_path = (out_dir / "videos" / f"{episode_id}.mp4").resolve()
+            request = TrialRequest(resolved["policy"], dict(resolved["settings"]), condition, seed,
+                                   str(video_path) if capture_video else None)
             started = perf_counter()
             record, outcome = _call_trial(hook, request)
             elapsed = perf_counter() - started
             episode = _episode(adapter, request, record, outcome, metadata)
+            if record.media:
+                media = []
+                episode_dir = out_dir / episode_id
+                for item in record.media:
+                    if item.get("kind") == "video":
+                        if not capture_video:
+                            continue
+                        source = (episode_dir / item["uri"]).resolve()
+                        if not source.is_file():
+                            raise SetupError(f"reported video does not exist: {source}")
+                        media.append({**item, "uri": os.path.relpath(source, episode_dir)})
+                        clips.append({"uri": str(source),
+                                      "label": f"{request.policy} {condition} seed={seed}",
+                                      "success": outcome["native_success"]})
+                    else:
+                        media.append(item)
+                if media:
+                    episode.manifest["media"] = media
+                else:
+                    episode.manifest.pop("media", None)
             schema.write_episode(episode, out_dir)
             cells.append({"episode_id": episode.manifest["episode_id"],
                           "condition": condition, "seed": seed})
@@ -175,7 +203,16 @@ def _export_cells(
                 f"steps={len(record.steps)} seconds={elapsed:.{_SECONDS_DECIMALS}f} "
                 f"reason={outcome['reason']}" +
                 (f" detail={outcome['detail']}" if "detail" in outcome else ""))
+    if clips:
+        video.compose_videos(clips, out_dir / "videos" / "grid.mp4", panels=video_panels)
     return cells
+
+
+def _check_video_available() -> None:
+    try:
+        video.check_available()
+    except (RuntimeError, OSError) as error:
+        raise SetupError(f"{error}; install the [video] extra") from error
 
 
 def export_variant(
@@ -183,11 +220,16 @@ def export_variant(
     command: str, created_at: str | None = None,
     runner: Callable[[TrialRequest], TrialRecord] | None = None,
     log: Callable[[str], None] = lambda _message: None,
+    video: bool = True, video_panels: int = 2,
 ) -> Path:
     """Validate setup, then record every listed cell, retaining failed trials."""
+    if video_panels not in (1, 2, 4, 8):
+        raise SetupError("video_panels must be one of 1, 2, 4, 8")
     config = load_comparison(comparison_path)
     simulator = _validate_setup(adapter, config, variant, out_dir)
     resolved, policy, hook = _resolve_variant(adapter, config.variants[variant])
+    if video and getattr(adapter, "supports_video", False):
+        _check_video_available()
     provenance = schema.make_provenance(command, created_at)
     metadata = {"policy": policy, "simulator": simulator, "provenance": provenance,
                 "resolved_config": {"path": "resolved_config.json",
@@ -195,7 +237,7 @@ def export_variant(
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "resolved_config.json").write_text(schema.canonical_json(resolved), encoding="utf-8")
     cells = _export_cells(adapter, config, resolved, hook if runner is None else runner,
-                          out_dir, metadata, log)
+                          out_dir, metadata, log, video, video_panels)
     schema.write_run_manifest({
         "schema_version": schema.SCHEMA_VERSION, "run_id": f"{config.name}__{variant}",
         "task": adapter.name, "comparison": {"name": config.name, "sha256": config.sha256},

@@ -292,7 +292,7 @@ doctor.json: out/doctor-corrupt/doctor.json
 
 - **What it does:** runs one variant of a comparison in the simulator for every listed condition and seed, and records one episode trace per trial, including failures, truncations and crashes.
 - **When to use it:** after you commit the comparison config and before you look at any result. Run `--variant baseline` and `--variant candidate`.
-- **Usage:** `gsp lab run --comparison COMPARISON --variant {baseline,candidate} [--out OUT]`
+- **Usage:** `gsp lab run --comparison COMPARISON --variant {baseline,candidate} [--out OUT] [--no-video] [--video-panels {1,2,4,8}]`
 - **Needs the simulator.** Push-T assets: the `pusht` extra (see [Setup and assets](#setup-and-assets)), `Push-T/data/pusht_cchi_v7_replay.zarr.zip`, and the checkpoints of the selected policy (`Push-T/checkpoints/`). Not runnable offline. The default Push-T run path is unchanged: the lab wraps the unmodified runners.
 
 | Option | Required | Default | Meaning |
@@ -300,6 +300,8 @@ doctor.json: out/doctor-corrupt/doctor.json
 | `--comparison` | required | none | Comparison config (JSON) |
 | `--variant` | required | none | `baseline` or `candidate` |
 | `--out` | optional | `out/runs/<comparison name>/<variant>` | Run directory; must be empty or absent |
+| `--no-video` | optional | false | Disable rollout video capture and composition |
+| `--video-panels` | optional | 2 | Number of labeled rollout panels per grid: 1, 2, 4 or 8 |
 | `--slurm-profile` | optional | none | Queue on the local or SSH Slurm host specified by this JSON profile; see [Slurm setup](docs/lab/slurm.md) |
 | `--slurm-dry-run` | optional | false | Preview submission without connecting; requires a Slurm profile |
 
@@ -653,6 +655,16 @@ export GSP_LAB_CHECKOUT="$PWD"                 # not needed when the lab itself 
 
 The pack needs the source checkout for the research code in `Robomimic/`, the datasets and the checkpoints, as Push-T does. `GSP_LAB_CHECKOUT` names the repository root and overrides the location of the installed lab.
 
+### Harder Robomimic conditions
+
+Robomimic inference defaults to `can_hard`; `square_hard` is also selectable. These
+conditions introduce seeded physical clutter and shifted object placements while reusing
+the existing checkpoints. The original `can`, `square` and `lift` remain selectable,
+for example with `gsp run mimic-infer-si --task can`. For lab comparisons, use
+`packs/robomimic/configs/comparison_hard_default.json`; the original Can comparison is
+still available. See the [pack guide](packs/robomimic/README.md#hard-conditions-and-original-tasks)
+for commands and limitations. Difficulty relative to LIBERO has not been measured.
+
 ### A real Robomimic run
 
 This is a real run on a CPU with Robosuite 1.5.2 and OSMesa, not a fixture. It compares `robomimic/si` with `sigma_infer` 0.0 against the same policy with `sigma_infer` 0.05 on `can`, seeds 0 to 2, with the checked-in `packs/robomimic/configs/comparison_si_noise.json` and `gate_native.json`. The choice was recorded in [decisions](docs/lab/decisions.md) before the run.
@@ -852,7 +864,7 @@ Verdict order: invalid input or coverage beyond the limits gives exit 2; a requi
 | Task | In the lab | How it ships | Notes |
 | --- | --- | --- | --- |
 | Push-T | Supported: demonstration reader, run hook, five reference policies, fixtures | Built in | Conditions: `static` runs through the lab; `dynamic` is declared and runs through the research scripts only. |
-| Robomimic (`can`, `square`, `lift`) | Supported (pipeline verified in simulation on `can`; the policies reach no task success on this machine, see [A real Robomimic run](#a-real-robomimic-run)): demonstration reader, run hook, three reference policies (`robomimic/si`, `robomimic/ccg`, `robomimic/steg`), fixtures. `lift` is declared, but no Lift checkpoint is published | Plugin (`packs/robomimic`) | Install it as shown in [Install the Robomimic pack](#install-the-robomimic-pack). Details, gate configuration and limits: [Robomimic task pack](docs/lab/robomimic.md). |
+| Robomimic (`can_hard`, `square_hard`, `can`, `square`, `lift`) | Supported (pipeline verified in simulation on `can`; the policies reach no task success on this machine, see [A real Robomimic run](#a-real-robomimic-run)): demonstration reader, run hook, three reference policies (`robomimic/si`, `robomimic/ccg`, `robomimic/steg`), fixtures. `lift` is declared, but no Lift checkpoint is published | Plugin (`packs/robomimic`) | Install it as shown in [Install the Robomimic pack](#install-the-robomimic-pack). Details, gate configuration and limits: [Robomimic task pack](docs/lab/robomimic.md). |
 | Your simulator | Through `gsp lab tasks new` | Plugin | A pip-installable pack registered under the `gsp_lab.tasks` entry point. See [Plug in a simulator](#plug-in-a-simulator). |
 
 ## Documentation
@@ -866,6 +878,7 @@ Verdict order: invalid input or coverage beyond the limits gives exit 2; a requi
 | [Baseline](docs/lab/baseline.md) | What the Push-T code really exposes, with source references |
 | [Real run](docs/lab/real-run.md) | The validation runs of the reference policies |
 | [Decisions](docs/lab/decisions.md) | Assumptions, alternatives, brand rationale, removal manifest |
+| [Video rollouts](docs/lab/video-rollouts.md) | Setup and commands for visual policy comparisons |
 | [Robomimic task pack](docs/lab/robomimic.md) | What the Robomimic scripts really do, with source references; the pack's decisions, gate configuration and limitations |
 | [Adding a simulator](docs/lab/adding-a-task.md) | The task-pack contract, the two ways to ship a pack, the steps and exit checks, and the Robomimic risks |
 | [Push-T notes](docs/push-t-notes.md) | Physics semantics, CPU-only install, download hosts, guidance caveats, sampler results |
@@ -928,13 +941,7 @@ UV_PROJECT_ENVIRONMENT=.venv-robomimic uv sync --locked --extra robomimic
 
 The `dev` extra (`--extra dev`) adds the lab's lint, type and dead-code tools: `ruff`, `mypy`, `vulture` and `jsonschema`.
 
-The current lockfile combines Transformers 4.41.2 with `huggingface-hub==1.33.0`, which fails when the Robomimic runner imports Diffusers. Until the lockfile is corrected, install a compatible Hub version outside the project directory so the project override is not reapplied:
-
-```bash
-(cd /tmp && uv pip install --python "$OLDPWD/.venv-robomimic/bin/python" 'huggingface-hub==0.36.0')
-```
-
-Repeat that command after each Robomimic `uv sync`. This is an environment-only workaround, not a change to the lockfile. Robomimic uses the bundled MuJoCo 3.4 runtime and Robosuite 1.5.2. For headless Linux rendering, install OSMesa and related libraries, then set `MUJOCO_GL=osmesa` before starting Python:
+Robomimic uses the bundled MuJoCo 3.4 runtime and Robosuite 1.5.2. For headless Linux rendering, install OSMesa and related libraries, then set `MUJOCO_GL=osmesa` before starting Python:
 
 ```bash
 sudo apt install -y build-essential cmake patchelf libosmesa6-dev \

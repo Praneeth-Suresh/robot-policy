@@ -1,5 +1,6 @@
 
 import os
+import copy
 from typing import List, Dict, Optional
 
 import numpy as np
@@ -159,7 +160,20 @@ class RobomimicLowdimWrapper(gym.Env):
             camera_name=self.render_camera_name)
 
 
-# ================= 3. control_delta self-calibration (original logic preserved) =================
+# ================= 3. control_delta self-calibration =================
+def _arm_controller(config: dict) -> dict:
+    """Find the controlled arm in Robosuite composite or legacy configurations."""
+    return config["body_parts"]["right"] if "body_parts" in config else config
+
+
+def _set_control_delta(config: dict, control_delta: bool) -> None:
+    arm = _arm_controller(config)
+    arm["control_delta"] = bool(control_delta)
+    if "body_parts" in config:
+        # Robosuite 1.5 OSC consumes input_type, not the legacy control_delta field.
+        arm["input_type"] = "delta" if control_delta else "absolute"
+
+
 def _infer_control_delta_by_replay(dataset_path: str, env_meta: dict, demo_key: str = "demo_0") -> bool:
     """Replay demo raw actions; pick control_delta=True/False with higher reward."""
     import h5py
@@ -172,10 +186,10 @@ def _infer_control_delta_by_replay(dataset_path: str, env_meta: dict, demo_key: 
 
     def _rollout(cd: bool) -> float:
         # clone env_meta
-        meta = dict(env_meta)
-        env_kwargs = dict(meta.get("env_kwargs", {}))
-        ccfg = dict(env_kwargs.get("controller_configs", {}))
-        ccfg["control_delta"] = bool(cd)
+        meta = copy.deepcopy(env_meta)
+        env_kwargs = meta.get("env_kwargs", {})
+        ccfg = env_kwargs.get("controller_configs", {})
+        _set_control_delta(ccfg, cd)
         env_kwargs["controller_configs"] = ccfg
         meta["env_kwargs"] = env_kwargs
 
@@ -223,7 +237,7 @@ def resolve_control_delta(dataset_path: str, env_meta: dict) -> bool:
         print(f"[warn] failed to infer control_delta from dataset actions: {e}")
 
     # Prefer metadata; use stats only when missing
-    control_delta = ccfg.get('control_delta', None)
+    control_delta = _arm_controller(ccfg).get('control_delta', None)
     if control_delta is None and _inferred_control_delta is not None:
         control_delta = _inferred_control_delta
     print(f"[control_delta] initial CONTROL_DELTA (from meta/stats) = {control_delta}")
@@ -236,9 +250,8 @@ def resolve_control_delta(dataset_path: str, env_meta: dict) -> bool:
         print(f"[warn] control_delta replay inference failed, keep initial CONTROL_DELTA={control_delta}. err={e}")
 
     # Write back env_meta so env/controller config matches inference
-    env_meta["env_kwargs"]["controller_configs"]["control_delta"] = bool(control_delta)
-    print(f"[env_meta] OVERRIDE: controller_configs.control_delta = "
-          f"{env_meta['env_kwargs']['controller_configs']['control_delta']}")
+    _set_control_delta(env_meta["env_kwargs"]["controller_configs"], bool(control_delta))
+    print(f"[env_meta] OVERRIDE: arm control_delta = {bool(control_delta)}")
     print(f"[control_delta] final CONTROL_DELTA = {control_delta}")
     return bool(control_delta)
 
@@ -263,6 +276,11 @@ def build_env_and_wrapper(dataset_path: str, obs_keys: Optional[List[str]] = Non
     ObsUtils.initialize_obs_modality_mapping_from_dict({'low_dim': obs_keys})
 
     control_delta = resolve_control_delta(dataset_path, env_meta)
+
+    condition = os.environ.get("GSP_ROBOMIMIC_CONDITION", "")
+    if condition in ("can_hard", "square_hard"):
+        from core.scenarios import install_scene
+        install_scene(condition, int(os.environ.get("GSP_ROBOMIMIC_SEED", "0")))
 
     env = EnvUtils.create_env_from_metadata(
         env_meta=env_meta,

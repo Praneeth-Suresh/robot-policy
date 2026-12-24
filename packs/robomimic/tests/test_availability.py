@@ -22,9 +22,10 @@ CAN_SQUARE = [path for name in ("can", "square")
 
 
 class ConditionTests(unittest.TestCase):
-    def test_three_described_conditions_in_a_fixed_order(self) -> None:
+    def test_original_and_hard_conditions_in_a_fixed_order(self) -> None:
         specs = RobomimicTask(Path("/nonexistent")).conditions()
-        self.assertEqual([spec.name for spec in specs], ["can", "square", "lift"])
+        self.assertEqual([spec.name for spec in specs],
+                         ["can_hard", "square_hard", "can", "square", "lift"])
         self.assertTrue(all(spec.description for spec in specs))
 
     def test_a_condition_without_its_checkpoint_names_the_missing_file(self) -> None:
@@ -83,7 +84,7 @@ class StatusTests(unittest.TestCase):
             self.assertIn("GSP_LAB_CHECKOUT", item.reason or "")
 
     def test_condition_names_match_the_declared_conditions(self) -> None:
-        self.assertEqual(CONDITION_NAMES, ("can", "square", "lift"))
+        self.assertEqual(CONDITION_NAMES, ("can_hard", "square_hard", "can", "square", "lift"))
 
 
 class RunSetupTests(unittest.TestCase):
@@ -107,7 +108,7 @@ class RunSetupTests(unittest.TestCase):
     def test_run_for_an_unknown_condition_exits_two(self) -> None:
         code, error = self.run_variant("door", CAN_SQUARE)
         self.assertEqual(code, 2, error)
-        self.assertIn("supported: can, square, lift", error)
+        self.assertIn("supported: can_hard, square_hard, can, square, lift", error)
 
     def test_run_with_unpinned_files_or_no_simulator_exits_two_before_any_trial(self) -> None:
         code, error = self.run_variant("can", CAN_SQUARE)

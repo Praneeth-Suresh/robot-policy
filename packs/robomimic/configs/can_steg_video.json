@@ -1,0 +1,12 @@
+{
+  "schema_version": "0.1",
+  "name": "robomimic_can_steg_video",
+  "task": "robomimic",
+  "simulator_version": "1.5.2",
+  "matrix": {"conditions": ["can"], "seeds": [0, 1]},
+  "variants": {
+    "baseline": {"policy": "robomimic/steg", "overrides": {"guidance_scale": 0.0}},
+    "candidate": {"policy": "robomimic/steg"}
+  },
+  "intended_differences": ["overrides.guidance_scale"]
+}

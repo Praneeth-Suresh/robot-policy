@@ -53,5 +53,6 @@
 | Streaming flow policy | `streaming_flow_policy` | `guided_streaming_policy/core/flow_policy.py` |
 | Stochastic interpolant | `gamma_t` | `guided_streaming_policy/core/` interpolation helpers |
 | Conditional 1-D U-Net | `ConditionalUnet1D` | `guided_streaming_policy/core/models.py` |
+| Guided stochastic-interpolant policy | `GSSIP` | The repository's SSIP policy with STEG ensemble guidance (`pusht/steg` or `robomimic/steg`); keep the benchmark and variant explicit. |
 | Critic guidance | `CCG` / `STEG` | `Push-T/core/critic.py` and `Push-T/inference/` |
 | Conflict-aware additive guidance | `CAR` | `guided_streaming_policy/core/car_guidance.py` |

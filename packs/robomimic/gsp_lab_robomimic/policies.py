@@ -10,11 +10,13 @@ from guided_streaming_policy.lab.tasks.base import PolicySpec, TunableSpec
 
 __all__ = [
     "CONDITION_DESCRIPTIONS", "CONDITION_NAMES", "POLICIES", "critic_checkpoint",
-    "dataset_path", "si_checkpoint",
+    "dataset_path", "si_checkpoint", "base_condition",
 ]
 
-CONDITION_NAMES = ("can", "square", "lift")
+CONDITION_NAMES = ("can_hard", "square_hard", "can", "square", "lift")
 CONDITION_DESCRIPTIONS = {
+    "can_hard": "PickPlaceCan with physical clutter and shifted object placements.",
+    "square_hard": "NutAssemblySquare with physical clutter and shifted object placements.",
     "can": "PickPlaceCan: pick the can out of the first bin and place it in the second.",
     "square": "NutAssemblySquare: pick the square nut and fit it onto its peg.",
     "lift": "Lift: raise the cube 4 cm above the table; no Lift checkpoint is published.",
@@ -26,23 +28,31 @@ _PAPERS = (
 )
 
 
+def base_condition(condition: str) -> str:
+    """Map a supported condition to its original dataset and policy task."""
+    if condition not in CONDITION_NAMES:
+        raise ValueError(f"Unknown condition {condition!r}")
+    return condition.removesuffix("_hard")
+
+
 def si_checkpoint(condition: str) -> str:
     """Return the repository-relative path of the SI checkpoint for one condition."""
-    return f"{_CHECKPOINT_DIRECTORY}/{condition}_state_1200_ep_si_abs.ckpt"
+    return f"{_CHECKPOINT_DIRECTORY}/{base_condition(condition)}_state_1200_ep_si_abs.ckpt"
 
 
 def critic_checkpoint(condition: str) -> str:
     """Return the repository-relative path of the collision critic for one condition."""
-    return f"{_CHECKPOINT_DIRECTORY}/Robust_critic_{condition}_latest_checkpoint.pth"
+    return (f"{_CHECKPOINT_DIRECTORY}/Robust_critic_"
+            f"{base_condition(condition)}_latest_checkpoint.pth")
 
 
 def dataset_path(condition: str) -> str:
     """Return the repository-relative path of the absolute-action PH dataset."""
-    return f"Robomimic/datasets/{condition}/ph/low_dim_abs.hdf5"
+    return f"Robomimic/datasets/{base_condition(condition)}/ph/low_dim_abs.hdf5"
 
 
-_SI = tuple(si_checkpoint(name) for name in CONDITION_NAMES)
-_CRITICS = tuple(critic_checkpoint(name) for name in CONDITION_NAMES)
+_SI = tuple(si_checkpoint(name) for name in ("can", "square", "lift"))
+_CRITICS = tuple(critic_checkpoint(name) for name in ("can", "square", "lift"))
 
 POLICIES: tuple[PolicySpec, ...] = (
     PolicySpec(

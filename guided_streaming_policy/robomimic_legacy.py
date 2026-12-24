@@ -7,8 +7,8 @@ import sys
 from guided_streaming_policy.paths import repo_root, robomimic_root
 
 
-TASK_CHOICES = ("can", "square", "lift")
-DEFAULT_TASK = "can"
+TASK_CHOICES = ("can_hard", "square_hard", "can", "square", "lift")
+DEFAULT_TASK = "can_hard"
 
 
 @dataclass(frozen=True)
@@ -59,7 +59,8 @@ def run_task(
     command = build_task_command(legacy_task, python_executable=python_executable)
     if dry_run:
         print(f"cwd={cwd}")
-        print(f"TASK={task}")
+        print(f"TASK={task.removesuffix('_hard')}")
+        print(f"GSP_ROBOMIMIC_CONDITION={task}")
         print(" ".join(command))
         return 0
 
@@ -67,7 +68,8 @@ def run_task(
     # The original Robomimic scripts select can/square/lift via the TASK
     # environment variable (see Robomimic/core/config.py); injecting it here
     # reproduces that mechanism without touching the original code.
-    env["TASK"] = task
+    env["TASK"] = task.removesuffix("_hard")
+    env["GSP_ROBOMIMIC_CONDITION"] = task
     root = str(repo_root())
     existing_pythonpath = env.get("PYTHONPATH")
     env["PYTHONPATH"] = root if not existing_pythonpath else f"{root}{os.pathsep}{existing_pythonpath}"
