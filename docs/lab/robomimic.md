@@ -6,7 +6,7 @@ Paths are relative to the repository root. `robomimic/...` and `robosuite/...` p
 
 ## 1. Inspection
 
-The inspection was written before the pack. Nothing under `Robomimic/` was edited.
+The following inspection describes the original tasks before the pack and hard scene variants were added.
 
 ### How a trial runs
 
@@ -71,7 +71,7 @@ Consequence for the trace: `terminated` is true only after a simulation error. T
 | No runner writes per-step data. Only GIFs are saved. | `inference_ccg.py:437`; `inference_steg.py:532` |
 | Seeds: each run function seeds `random`, `numpy`, `torch` and calls `wrapper.seed(seed)`, and the wrapper caches the reset state per seed. | `inference_ccg.py:92-97`; `inference_steg.py:112-117`; `Robomimic/core/robomimic_env.py:107-133` |
 
-The runners record no per-step telemetry. The lab recording proxy adds it from the same calls (reset, step) the runner already makes. The obstacle point and the 0.02 m collision distance are the runners' own, so a separation rule on `obs.eef_pos` reproduces `has_collided` from recorded data. That is the evidence for the process check in [section 3](#3-gate-configuration). `robomimic/si` has no obstacle and gets no process check.
+The runners record no per-step telemetry. The lab recording proxy adds it from the same calls (reset, step) the runner already makes. The obstacle point and the 0.02 m collision distance are the runners' own, so a separation rule on `obs.eef_pos` reproduces `has_collided` from recorded data. That is the evidence for the process check in [section 3](#3-gate-configuration). For original scenes, `robomimic/si` has no virtual obstacle and gets no virtual-obstacle process check. Hard scenes additionally record physical contact telemetry.
 
 ### Required assets
 
@@ -102,16 +102,16 @@ Published checkpoints cover Can and Square only. No Lift policy or critic checkp
 | Topic | Decision |
 | --- | --- |
 | Where it lives | `packs/robomimic/`, distribution `gsp-lab-robomimic`, package `gsp_lab_robomimic`, entry point `robomimic = gsp_lab_robomimic.adapter:RobomimicTask`. No file in `guided_streaming_policy/lab/` changed. |
-| Conditions | `can`, `square`, `lift`. A condition is runnable when its dataset and `<task>_state_1200_ep_si_abs.ckpt` exist. Otherwise `gsp lab run` refuses it with exit 2 and the description names the missing file. |
+| Conditions | `can_hard`, `square_hard`, `can`, `square`, `lift`. The hard variants reuse their base task assets. A condition is runnable when its dataset and `<task>_state_1200_ep_si_abs.ckpt` exist. Otherwise `gsp lab run` refuses it with exit 2 and the description names the missing file. |
 | Policies | `robomimic/si`, `robomimic/ccg`, `robomimic/steg`, each pinned by the sha256 of its checkpoints and the hash of its resolved default configuration (`gsp_lab_robomimic/pins.json`). Lift checkpoints are pinned as `null`. |
 | Policy status | `unavailable` when a package or the checkout is missing, or a runnable condition lacks one of the policy's files (CCG needs `Robust_critic_<task>_latest_checkpoint.pth`). Otherwise `runnable`, and the reason still names the conditions that cannot run, for example `not runnable for lift: missing Robomimic/checkpoint/lift_state_1200_ep_si_abs.ckpt`. |
 | Tunable defaults | One default per policy. `robomimic/ccg` `guidance_scale` is 25.0, the Can value in `Robomimic/core/config.py:59`; Square uses 70.0 (`:65`) and Lift 100.0 (`:71`), so set it with `overrides` in a comparison for those tasks. |
 | Checkout | The research scripts, datasets and checkpoints are not in a wheel. The pack reads the repository root from the environment variable `GSP_LAB_CHECKOUT`, and otherwise from the location of the installed lab, which works for `pip install -e .`. |
 | Observation record | `object_pos` (3), `object_quat` (4), `object_to_eef_pos` (3), `eef_pos` (3), `eef_quat` (4), `gripper_qpos_left`, `gripper_qpos_right`. The lab declares one schema per pack, but `object` has 14 values for Can and Square and 10 for Lift, so only the parts every task has are recorded, in the same shape. `object_to_eef_quat` (Can and Square only) is not recorded. The gripper is two scalars so that no field has shape `[2]`, which the report would draw as a top-down track. |
 | Action record | `target_pos` (3, m), `target_rot` (3, axis-angle, rad), `gripper` (command): the 7-value absolute action given to the environment. |
-| Recording | A worker process per trial imports the unmodified research module and swaps its module-global `wrapper` for a proxy that records each reset and step, then restores it. Nothing under `Robomimic/` is edited, and a test shows that the calls reaching the environment are the same with and without the proxy. A worker per trial is needed because the task is read once at import and the environment is a singleton. |
+| Recording | A worker process per trial imports the unmodified research module and swaps its module-global `wrapper` for a proxy that records each reset and step, then restores it. Hard scenes are installed in the research environment before simulator construction; a test shows that the recording proxy does not alter calls to the wrapper. A worker per trial is needed because the task is read once at import and the environment is a singleton. |
 | Reset seeding | Robosuite 1.5.2 draws placement from `env.rng`, a numpy `Generator` created at construction (`robosuite/environments/base.py:142`). The runners seed only the global numpy state, so the same seed gave a different start state on every run (checked: two runs of `robomimic/si`, `can`, seed 0 gave different object positions). The proxy resets that generator in place from the cell's seed before every reset, so the same cell starts from the same state. Without this every baseline and candidate pair would be `incompatible`. |
-| Reset fingerprint | sha256 of the reset observation and the full MuJoCo state (`env.get_state()["states"]`), rounded to six decimals. |
+| Reset fingerprint | sha256 of the reset observation and full MuJoCo state, rounded to six decimals. Hard scenes additionally hash the actual cylinder positions and sizes. |
 | Seeds the runners skip | For `ccg` and `steg` the obstacle comes from an unguided pass of the same seed, and a seed whose unguided pass does not succeed is skipped by the runners. The lab evaluates the guided pass even when the unguided pass fails, recording `unguided_success` and `unguided_max_reward`. A trajectory too short to place an obstacle is still skipped. |
 | Obstacle | A point in the Robosuite world frame, in metres, placed exactly as `run_experiment_100_trials` places it, with the same random calls in the same order. The geometry records `radius: 0` because the runners define a collision only by distance. |
 | Outcome | `native_success` is `max(step reward) >= 1.0`. `terminated` is true only after a simulation error. `truncated` is true when the 400-step cap ended a rollout that had not reached success. The recorded maximum reward must equal the runner's own, otherwise the trial is recorded as crashed. |
@@ -129,7 +129,7 @@ Both files are in `packs/robomimic/configs/` and were committed before any real 
 
 Why there is a process check. The CCG and STEG runners define a collision as the end-effector position from the observation coming within 0.02 m of the obstacle point (`inference_ccg.py:190-201`, `inference_steg.py:226-234`, `my_utils.py:105`), and they return that flag as `has_collided`. The recorded `obs.eef_pos` is that position before each action, and the geometry holds the obstacle point, so the rule reproduces the runner's flag from recorded data. The rule is still a proxy for contact: the obstacle is virtual and never part of the physics.
 
-Why `robomimic/si` has none. Its runner has no obstacle and returns only the reward list (`inference_si.py:93-259`), so nothing evidences a constraint. A gate with the separation rule would be `unknown` for an SI candidate and block with exit 2, which is the correct reaction to missing evidence, so use `gate_native.json` there. The pack invents no constraint for it.
+Why `robomimic/si` has no virtual-obstacle check. Its runner has no virtual obstacle and returns only the reward list (`inference_si.py:93-259`), so nothing evidences a constraint. For an original-scene SI candidate, a separation rule would be `unknown` and block with exit 2, so use `gate_native.json` there. For hard scenes, inspect physical contact telemetry separately; a distance proxy is not physical contact.
 
 Native success is copied from the run and never recomputed. A success does not end a Robomimic episode, so a successful trial still has 400 steps.
 

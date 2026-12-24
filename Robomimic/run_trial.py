@@ -4,8 +4,8 @@ from pathlib import Path
 import runpy
 
 method = os.getenv('METHOD', 'si')
-task = os.getenv('TASK', 'can')
-if method not in ('si', 'ccg', 'steg') or task not in ('can', 'square', 'lift'):
+task = os.getenv('TASK', 'can_hard')
+if method not in ('si', 'ccg', 'steg') or task not in ('can_hard', 'square_hard', 'can', 'square', 'lift'):
     raise SystemExit('Invalid METHOD or TASK')
 try:
     count, seed = int(os.getenv('COUNT', '1')), int(os.getenv('SEED', '0'))
@@ -14,7 +14,9 @@ try:
 except ValueError:
     raise SystemExit('Invalid COUNT, SEED or RENDER_GIFS')
 os.chdir(Path(__file__).resolve().parent)
-os.environ['TASK'] = task
+os.environ['TASK'] = task.removesuffix('_hard')
+os.environ['GSP_ROBOMIMIC_CONDITION'] = task
+os.environ['GSP_ROBOMIMIC_SEED'] = str(seed)
 os.environ.setdefault('MUJOCO_GL', 'osmesa')
 if method != 'si':
     os.environ['TOTAL_NEEDED'] = str(count)

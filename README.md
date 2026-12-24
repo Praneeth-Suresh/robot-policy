@@ -655,6 +655,16 @@ export GSP_LAB_CHECKOUT="$PWD"                 # not needed when the lab itself 
 
 The pack needs the source checkout for the research code in `Robomimic/`, the datasets and the checkpoints, as Push-T does. `GSP_LAB_CHECKOUT` names the repository root and overrides the location of the installed lab.
 
+### Harder Robomimic conditions
+
+Robomimic inference defaults to `can_hard`; `square_hard` is also selectable. These
+conditions introduce seeded physical clutter and shifted object placements while reusing
+the existing checkpoints. The original `can`, `square` and `lift` remain selectable,
+for example with `gsp run mimic-infer-si --task can`. For lab comparisons, use
+`packs/robomimic/configs/comparison_hard_default.json`; the original Can comparison is
+still available. See the [pack guide](packs/robomimic/README.md#hard-conditions-and-original-tasks)
+for commands and limitations. Difficulty relative to LIBERO has not been measured.
+
 ### A real Robomimic run
 
 This is a real run on a CPU with Robosuite 1.5.2 and OSMesa, not a fixture. It compares `robomimic/si` with `sigma_infer` 0.0 against the same policy with `sigma_infer` 0.05 on `can`, seeds 0 to 2, with the checked-in `packs/robomimic/configs/comparison_si_noise.json` and `gate_native.json`. The choice was recorded in [decisions](docs/lab/decisions.md) before the run.
@@ -854,7 +864,7 @@ Verdict order: invalid input or coverage beyond the limits gives exit 2; a requi
 | Task | In the lab | How it ships | Notes |
 | --- | --- | --- | --- |
 | Push-T | Supported: demonstration reader, run hook, five reference policies, fixtures | Built in | Conditions: `static` runs through the lab; `dynamic` is declared and runs through the research scripts only. |
-| Robomimic (`can`, `square`, `lift`) | Supported (pipeline verified in simulation on `can`; the policies reach no task success on this machine, see [A real Robomimic run](#a-real-robomimic-run)): demonstration reader, run hook, three reference policies (`robomimic/si`, `robomimic/ccg`, `robomimic/steg`), fixtures. `lift` is declared, but no Lift checkpoint is published | Plugin (`packs/robomimic`) | Install it as shown in [Install the Robomimic pack](#install-the-robomimic-pack). Details, gate configuration and limits: [Robomimic task pack](docs/lab/robomimic.md). |
+| Robomimic (`can_hard`, `square_hard`, `can`, `square`, `lift`) | Supported (pipeline verified in simulation on `can`; the policies reach no task success on this machine, see [A real Robomimic run](#a-real-robomimic-run)): demonstration reader, run hook, three reference policies (`robomimic/si`, `robomimic/ccg`, `robomimic/steg`), fixtures. `lift` is declared, but no Lift checkpoint is published | Plugin (`packs/robomimic`) | Install it as shown in [Install the Robomimic pack](#install-the-robomimic-pack). Details, gate configuration and limits: [Robomimic task pack](docs/lab/robomimic.md). |
 | Your simulator | Through `gsp lab tasks new` | Plugin | A pip-installable pack registered under the `gsp_lab.tasks` entry point. See [Plug in a simulator](#plug-in-a-simulator). |
 
 ## Documentation

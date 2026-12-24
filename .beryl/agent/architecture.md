@@ -135,3 +135,5 @@ benchmark scripts retain ownership of simulator-specific details.
   adds observation age, camera/proprioception skew, and inference scheduling.
 
 - Robomimic inference caches dataset normalization statistics beside the dataset; training retains the full dataset loader. Cache identity includes dataset metadata and preprocessing version.
+
+- 2026-12-24: Robomimic's `can_hard` and `square_hard` are seeded physical-scene variants of the original tasks; they reuse the original policy assets, keep original task names selectable, and record physical contacts separately from virtual guidance obstacles.

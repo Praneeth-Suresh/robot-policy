@@ -30,7 +30,7 @@ def build_parser() -> argparse.ArgumentParser:
         dest="robomimic_task",
         choices=robomimic_legacy.TASK_CHOICES,
         default=robomimic_legacy.DEFAULT_TASK,
-        help="Robomimic variant (can/square/lift); only used by mimic-* scripts.",
+        help="Robomimic condition; defaults to can_hard; only used by mimic-* scripts.",
     )
     run_parser.add_argument(
         "--dry-run",
