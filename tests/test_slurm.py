@@ -85,6 +85,9 @@ class SlurmTests(unittest.TestCase):
                         "remote-only.json",
                         "--variant",
                         "candidate",
+                        "--no-video",
+                        "--video-panels",
+                        "4",
                         "--slurm-profile",
                         str(path),
                         "--slurm-dry-run",
@@ -92,6 +95,7 @@ class SlurmTests(unittest.TestCase):
                 )
             self.assertEqual(code, 0)
             self.assertIn("remote-only.json", output.getvalue())
+            self.assertIn("--no-video --video-panels 4", output.getvalue())
 
     def test_cli_rejects_dry_run_without_profile(self):
         from guided_streaming_policy.cli import main

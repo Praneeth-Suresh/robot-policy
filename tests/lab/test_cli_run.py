@@ -42,6 +42,17 @@ class RunCLITests(unittest.TestCase):
         self.assertIn("c1 seed=0", error)
         self.assertTrue((out / "run_manifest.json").is_file())
 
+    def test_video_options_are_applied_and_recorded(self) -> None:
+        out = self.root / "run"
+        with patch.object(self.task, "run_trial", wraps=self.task.run_trial) as runner:
+            code, _, error = self.invoke("--comparison", str(self.config), "--variant", "baseline",
+                                         "--out", str(out), "--no-video", "--video-panels", "4")
+        self.assertEqual(code, 0, error)
+        self.assertTrue(all(call.args[0].video_path is None for call in runner.call_args_list))
+        command = schema.read_run_manifest(out)["provenance"]["command"]
+        self.assertIn("--no-video", command)
+        self.assertIn("--video-panels 4", command)
+
     def test_setup_error_is_two_and_message_on_stderr(self) -> None:
         self.task.unavailable_reason = "checkpoint absent"
         code, output, error = self.invoke("--comparison", str(self.config), "--variant", "baseline",

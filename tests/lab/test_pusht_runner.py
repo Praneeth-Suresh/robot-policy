@@ -223,3 +223,14 @@ class RealTrialTests(unittest.TestCase):
                       for step in record.steps)
         self.assertAlmostEqual(record.native["guided_min_dist"], minimum,
                                delta=_MIN_DISTANCE_TOLERANCE_PX)
+
+class VideoCaptureTests(unittest.TestCase):
+    def test_only_guided_reset_and_post_step_are_captured(self) -> None:
+        env = FakeEnv()
+        env.render = lambda: env.obs[0]
+        frames = []
+        proxy = runner.RecordingEnv(env, _DT_SECONDS, frames.append)
+        for _ in range(4):
+            proxy.reset()
+            proxy.step([1, 2])
+        self.assertEqual(frames, [1.0, 11.0])

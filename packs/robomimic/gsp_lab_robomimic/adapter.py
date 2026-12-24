@@ -34,6 +34,7 @@ _PACKAGE = "gsp_lab_robomimic"
 class RobomimicTask:
     """Robomimic Can, Square and Lift behind the Policy Trace Lab task contract."""
 
+    supports_video = True
     name = "robomimic"
     contract_version = CONTRACT_VERSION
 

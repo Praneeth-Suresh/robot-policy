@@ -74,6 +74,7 @@ def _position_schema() -> dict[str, Any]:
 class PushTTask:
     """Expose static reference policies, simulator prerequisites and trace schemas."""
 
+    supports_video = True
     name = "pusht"
     contract_version = CONTRACT_VERSION
 

@@ -69,9 +69,10 @@ def _observation(obs: tuple[float, ...]) -> dict[str, Any]:
 class RecordingEnv:
     """Proxy successful resets and actions, retaining independent before-action snapshots."""
 
-    def __init__(self, env: Any, dt: float) -> None:
+    def __init__(self, env: Any, dt: float, capture: Any = None) -> None:
         self._env = env
         self._dt = dt
+        self._capture = capture
         self._obs: tuple[float, ...] = ()
         self.segments: list[_Segment] = []
 
@@ -83,6 +84,8 @@ class RecordingEnv:
         result = self._env.reset(*args, **kwargs)
         self._obs = tuple(float(value) for value in result[0])
         self.segments.append(_Segment(self._obs))
+        if self._capture is not None and len(self.segments) == _GUIDED_SEGMENT_INDEX + 1:
+            self._capture(self._env.render())
         return result
 
     def step(self, action: Any) -> Any:
@@ -101,6 +104,8 @@ class RecordingEnv:
         })
         segment.terminated, segment.truncated = bool(terminated), bool(truncated)
         self._obs = tuple(float(value) for value in obs)
+        if self._capture is not None and len(self.segments) == _GUIDED_SEGMENT_INDEX + 1:
+            self._capture(self._env.render())
         return result
 
 
@@ -223,6 +228,23 @@ def _record(
     )
 
 
+def _crashed_record(recorder: Any, geometry: Any, video: Any) -> TrialRecord | None:
+    path = None
+    if video is not None:
+        try:
+            path = video.close(None, "Push-T")
+        except Exception:
+            pass
+    if recorder is None or len(recorder.segments) <= _GUIDED_SEGMENT_INDEX:
+        return None
+    partial = _record(recorder.segments[_GUIDED_SEGMENT_INDEX], geometry, None)
+    if path is not None:
+        from dataclasses import replace
+
+        partial = replace(partial, media=({"kind": "video", "uri": str(path)},))
+    return partial
+
+
 def run_pusht_trial(request: TrialRequest, root: Path) -> TrialRecord:
     """Run a static policy and record the third segment, preserving it on failure.
 
@@ -233,6 +255,7 @@ def run_pusht_trial(request: TrialRequest, root: Path) -> TrialRecord:
     from guided_streaming_policy.lab.tasks.pusht.adapter import PushTTask
 
     recorder = None
+    video = None
     geometry = None
     try:
         with working_directory(root):
@@ -241,15 +264,24 @@ def run_pusht_trial(request: TrialRequest, root: Path) -> TrialRecord:
             spec = adapters.find_policy(adapter, request.policy)
             module_name, function_name = spec.entry_point.split(":")
             module = importlib.import_module(module_name)
-            recorder = RecordingEnv(module.env, float(adapter.timebase()["dt"]))
+            dt = float(adapter.timebase()["dt"])
+            if request.video_path:
+                from guided_streaming_policy.lab.video import FrameRecorder
+
+                video = FrameRecorder(Path(request.video_path), 1.0 / dt)
+            recorder = RecordingEnv(module.env, dt, None if video is None else video.append)
             geometry = _geometry(module)
             with _physics(module, request.condition):
                 metrics = _invoke(module, function_name, recorder, request)
             if len(recorder.segments) <= _GUIDED_SEGMENT_INDEX:
                 raise ValueError("Runner recorded fewer than three successful resets")
-            return _record(recorder.segments[_GUIDED_SEGMENT_INDEX], geometry, metrics)
+            record = _record(recorder.segments[_GUIDED_SEGMENT_INDEX], geometry, metrics)
+            if video is not None:
+                from dataclasses import replace
+
+                path = video.close(record.native_success, "Push-T")
+                if path is not None:
+                    record = replace(record, media=({"kind": "video", "uri": str(path)},))
+            return record
     except Exception as error:
-        partial = None
-        if recorder is not None and len(recorder.segments) > _GUIDED_SEGMENT_INDEX:
-            partial = _record(recorder.segments[_GUIDED_SEGMENT_INDEX], geometry, None)
-        raise TrialCrashed(str(error), partial) from error
+        raise TrialCrashed(str(error), _crashed_record(recorder, geometry, video)) from error

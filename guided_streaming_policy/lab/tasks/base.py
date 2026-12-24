@@ -159,6 +159,7 @@ class TrialRequest:
     settings: dict[str, Any]
     condition: str
     seed: int
+    video_path: str | None = None
 
 
 @dataclass(frozen=True)
@@ -174,6 +175,7 @@ class TrialRecord:
     native: dict[str, Any]
     geometry: dict[str, Any] | None
     fields_present: tuple[str, ...]
+    media: tuple[dict[str, Any], ...] = ()
 
 
 class TrialCrashed(Exception):

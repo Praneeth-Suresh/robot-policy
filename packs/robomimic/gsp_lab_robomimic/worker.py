@@ -22,7 +22,7 @@ from typing import Any
 
 from gsp_lab_robomimic.outcome import obstacle_geometry, trial_record
 from gsp_lab_robomimic.recording import RecordingWrapper
-from guided_streaming_policy.lab.tasks.base import TrialRecord
+from guided_streaming_policy.lab.tasks.base import TrialCrashed, TrialRecord
 
 __all__ = ["SeedSkipped", "main", "place_obstacle"]
 
@@ -68,6 +68,7 @@ def place_obstacle(trajectory: Any, offset_xy: float, offset_z: float, dtype: An
 
 def _run_si(module: ModuleType, recorder: RecordingWrapper, request: dict[str, Any]) -> TrialRecord:
     _seed(request["seed"], recorder)
+    recorder.capture = request.get("_capture")
     rewards, _images = module.run_si_inference(
         float(request["settings"]["sigma_infer"]), f"SI seed {request['seed']}",
         render=False, save_path=None)
@@ -126,25 +127,54 @@ def _run_obstacle(
     policy, seed = request["policy"], request["seed"]
     critic, xy, z, dtype = _placement(module, policy)
     base_maximum, trajectory = _unguided_pass(module, policy, seed, critic)
-    if base_maximum < 1.0:
-        raise SeedSkipped(f"the unguided rollout of seed {seed} does not succeed "
-                          f"(max reward {base_maximum}); the runners skip such seeds")
     obstacle = [float(value) for value in place_obstacle(trajectory, xy, z, dtype)]
+    recorder.capture = request.get("_capture")
+    request["_guided_segment_start"] = len(recorder.segments)
     maximum, collided = _guided_pass(module, policy, request, numpy.array(obstacle), critic)
     extra = {"guided_collision": collided, "unguided_max_reward": base_maximum,
+             "unguided_success": base_maximum >= 1.0,
              "obstacle_pos": obstacle}
     return trial_record(recorder.segments[-1], maximum, extra, obstacle_geometry(obstacle))
 
 
 def _run(request: dict[str, Any]) -> TrialRecord:
+    request = dict(request)
     module = importlib.import_module(_MODULES[request["policy"]])
     recorder = RecordingWrapper(module.wrapper, request["condition"])
     original = module.wrapper
     vars(module)["wrapper"] = recorder
+    video = None
     try:
+        if request.get("video_path"):
+            from guided_streaming_policy.lab.video import FrameRecorder
+
+            video = FrameRecorder(Path(request["video_path"]), 20.0)
+            request["_capture"] = video.append
         if request["policy"] == "robomimic/si":
-            return _run_si(module, recorder, request)
-        return _run_obstacle(module, recorder, request)
+            record = _run_si(module, recorder, request)
+        else:
+            record = _run_obstacle(module, recorder, request)
+        if video is not None:
+            path = video.close(record.native_success, "Robomimic")
+            if path is not None:
+                record = dataclasses.replace(record, media=({"kind": "video", "uri": str(path)},))
+        return record
+    except Exception as error:
+        path = None
+        if video is not None:
+            try:
+                path = video.close(None, "Robomimic")
+            except Exception:
+                pass
+        if recorder.segments and (request["policy"] == "robomimic/si"
+                                  or len(recorder.segments) > request.get(
+                                      "_guided_segment_start", len(recorder.segments))):
+            partial = trial_record(recorder.segments[-1], None, {}, None)
+            media = ({"kind": "video", "uri": str(path)},) if path is not None else ()
+            partial = dataclasses.replace(
+                partial, native_success=None, reason="crashed", media=media)
+            raise TrialCrashed(str(error), partial) from error
+        raise
     finally:
         vars(module)["wrapper"] = original
 
@@ -155,6 +185,9 @@ def main(argv: list[str]) -> int:
     sys.path.insert(0, str(Path(request["root"]) / "Robomimic"))
     try:
         document: dict[str, Any] = {"record": dataclasses.asdict(_run(request))}
+    except TrialCrashed as error:
+        document = {"error": f"{type(error).__name__}: {error}",
+                    "record": dataclasses.asdict(error.record) if error.record else None}
     except Exception as error:  # every failure becomes a recorded crashed trial
         document = {"error": f"{type(error).__name__}: {error}"}
     Path(argv[2]).write_text(json.dumps(document), encoding="utf-8")

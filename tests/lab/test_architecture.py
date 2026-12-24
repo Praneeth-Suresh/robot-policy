@@ -15,7 +15,9 @@ PREFIX = "guided_streaming_policy.lab"
 EDGES = {
     "schema": set(),
     "adapters": {"schema", "tasks.base"},
-    "exporter": {"schema", "adapters", "tasks.base"},
+    "exporter": {"schema", "adapters", "tasks.base", "video"},
+    "video": set(),
+    "media": {"schema"},
     "doctor": {"schema", "tasks.base"},
     "pairing": {"schema", "tasks.base"},
     "checks": {"schema", "tasks.base"},
@@ -23,9 +25,10 @@ EDGES = {
     "episode_rules": {"schema"},
     "requirements": {"schema"},
     "gate": {"schema", "pairing", "checks", "episode_rules", "tasks.base"},
-    "report": {"schema"},
+    "report": {"schema", "media"},
     "tasks.base": {"schema"},
     "tasks.registry": {"tasks.base"},
+    "cli_report": {"adapters", "media", "report"},
     "cli_tasks": {"testing", "tasks.registry", "tasks.base"},
     "testing": {"schema", "adapters", "exporter", "doctor", "pairing", "checks", "gate", "report",
                 "episode_rules", "metrics", "tasks.base", "tasks.registry"},
@@ -130,7 +133,7 @@ def forbidden_edges(source: str, module: str, *, package: bool = False) -> list[
         destination = node_name(target)
         allowed = EDGES.get(origin, set())
         if origin.startswith("tasks.") and origin not in EDGES:
-            allowed = {origin, "schema", "adapters", "tasks.base", "metrics"}
+            allowed = {origin, "schema", "adapters", "tasks.base", "metrics", "video"}
         if origin != "cli" and destination != origin and destination not in allowed:
             failures.append(f"{module}:{line}: {origin} -> {target}")
     return failures
@@ -213,7 +216,11 @@ class ArchitectureTests(unittest.TestCase):
             for item in ast.walk(ast.parse(path.read_text())):
                 for target in import_targets(item, PREFIX):
                     root = target.partition(".")[0]
-                    if root not in sys.stdlib_module_names and not target.startswith(PREFIX):
+                    optional_video = (path == LAB / "video.py" and isinstance(item, ast.Call)
+                                      and target in {"PIL.Image", "PIL.ImageDraw",
+                                                     "imageio_ffmpeg"})
+                    if (root not in sys.stdlib_module_names and not target.startswith(PREFIX)
+                            and not optional_video):
                         failures.append(f"{path.relative_to(ROOT)}:{item.lineno}: imports {target}")
         self.assertEqual(failures, [], "Default-install dependencies:\n" + "\n".join(failures))
 
