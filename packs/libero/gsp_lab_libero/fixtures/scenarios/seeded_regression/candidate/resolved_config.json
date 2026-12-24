@@ -1,0 +1,9 @@
+{
+  "entry_point": "gsp_lab_libero.runner:run_trial",
+  "policy": "libero/pi05",
+  "settings": {
+    "device": "cuda",
+    "max_steps": 220,
+    "replan_steps": 5
+  }
+}

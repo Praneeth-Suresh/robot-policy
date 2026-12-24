@@ -1,0 +1,37 @@
+{
+  "schema_version": "0.1",
+  "tasks": {
+    "libero": {
+      "policies": {
+        "libero/openvla": {
+          "checkpoints": {
+            "openvla.json": null
+          },
+          "config_sha256": "c35473a44ebb7aefaa6f6294737d409a9fec12083108672206bf1211abb6920a"
+        },
+        "libero/pi0": {
+          "checkpoints": {
+            "pi0.json": null
+          },
+          "config_sha256": "a4d7711303c1df98afd280a2656e3cb9b76f1c0ee74d63a7debdb5da7426685d"
+        },
+        "libero/pi05": {
+          "checkpoints": {
+            "pi05.json": null
+          },
+          "config_sha256": "d8966be5c1cb21e8e922c81bdcfd3f2ce18aefd8a97911f07777a85a54133151"
+        },
+        "libero/pi05_lerobot": {
+          "checkpoints": {
+            "pi05_lerobot.json": null
+          },
+          "config_sha256": "4a3ff32bd147c505031595edebc45acd14ae55158145b69a943eabf9d9b287da"
+        }
+      },
+      "simulator": {
+        "name": "hf-libero",
+        "version": "0.1.6"
+      }
+    }
+  }
+}

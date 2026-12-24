@@ -1,0 +1,78 @@
+{
+  "action_schema": {
+    "convention": "delta",
+    "fields": {
+      "command": {
+        "dtype": "float32",
+        "frame": "robosuite_world",
+        "shape": [
+          7
+        ],
+        "units": "normalized OSC delta pose and gripper command"
+      }
+    }
+  },
+  "condition": "libero_spatial_0",
+  "episode_id": "libero_spatial_0__seed3",
+  "fields_present": [
+    "obs",
+    "action_executed",
+    "reward",
+    "reset_state_fingerprint"
+  ],
+  "kind": "rollout",
+  "observation_schema": {
+    "fields": {
+      "state": {
+        "dtype": "float32",
+        "frame": "robosuite_world",
+        "shape": [
+          8
+        ],
+        "units": "eef m, axis-angle rad, gripper m"
+      }
+    }
+  },
+  "outcome": {
+    "length": 4,
+    "native": {
+      "fixture_violation": false
+    },
+    "native_success": false,
+    "reason": "max_steps",
+    "terminated": false,
+    "truncated": true
+  },
+  "policy": {
+    "checkpoint_id": "pi0.json",
+    "checkpoint_sha256": "1edd9df65433566e2cd040584f3b68c1532577c93ee234b4e9deb2cf79c608fa",
+    "name": "libero/pi0"
+  },
+  "provenance": {
+    "command": "build_fixtures.py",
+    "created_at": "2026-01-01T00:00:00Z",
+    "git_commit": "fixture",
+    "tool_version": "fixture"
+  },
+  "reset_state_fingerprint": "0d852cec13dbb6b5e3afe1aa1d73a8705b0cc50eed37d817eea3e9fe36d72848",
+  "resolved_config": {
+    "path": "resolved_config.json",
+    "sha256": "4d6dcca07869ff814b0eb0829f26f634ffe2a74a4a653639721326f2cfd8642f"
+  },
+  "schema_version": "0.1",
+  "seed": 3,
+  "simulator": {
+    "name": "hf-libero",
+    "version": "0.1.6"
+  },
+  "source_episode_id": "libero_spatial_0__seed3",
+  "split": null,
+  "split_source": "none",
+  "synthetic": true,
+  "task": "libero",
+  "timebase": {
+    "dt": 0.05,
+    "mode": "fixed_dt",
+    "unit": "s"
+  }
+}

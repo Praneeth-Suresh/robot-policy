@@ -110,6 +110,8 @@ def _add_run_parser(commands: argparse._SubParsersAction[LabArgumentParser], tas
     )
     parser.add_argument("--comparison", type=Path, required=True, help="Comparison JSON file.")
     parser.add_argument("--variant", choices=("baseline", "candidate"), required=True)
+    parser.add_argument("--slurm-profile", type=Path, help="Submit using a Slurm JSON profile.")
+    parser.add_argument("--slurm-dry-run", action="store_true", help="Preview Slurm submission.")
     parser.add_argument("--out", type=Path, help="Output directory "
                         "(default: out/runs/<comparison name>/<variant>); must be empty. "
                         "Existing files with different content are never overwritten.")

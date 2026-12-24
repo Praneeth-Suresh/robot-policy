@@ -1,0 +1,45 @@
+{
+  "schema_version": "0.1",
+  "name": "pusht_itps_pr",
+  "task": "pusht",
+  "simulator_version": "7.2.0",
+  "matrix": {
+    "conditions": [
+      "static"
+    ],
+    "seeds": [
+      0,
+      1,
+      2
+    ]
+  },
+  "variants": {
+    "baseline": {
+      "policy": "guided_streaming_policy.lab.tasks.pusht.steering:run_trial",
+      "overrides": {
+        "max_steps": 300,
+        "denoising_steps": 20,
+        "device": "cuda",
+        "n_samples": 16,
+        "sketch": "/shared/USER/sketch.npy",
+        "sketch_sha256": "REPLACE_WITH_FILE_SHA256",
+        "method": "base"
+      }
+    },
+    "candidate": {
+      "policy": "guided_streaming_policy.lab.tasks.pusht.steering:run_trial",
+      "overrides": {
+        "max_steps": 300,
+        "denoising_steps": 20,
+        "device": "cuda",
+        "n_samples": 16,
+        "sketch": "/shared/USER/sketch.npy",
+        "sketch_sha256": "REPLACE_WITH_FILE_SHA256",
+        "method": "itps-pr"
+      }
+    }
+  },
+  "intended_differences": [
+    "overrides.method"
+  ]
+}

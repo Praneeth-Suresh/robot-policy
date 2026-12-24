@@ -1,0 +1,48 @@
+{
+  "comparison": {
+    "name": "seeded_regression",
+    "sha256": "5738787d96826523681e576632925f2a5c15342ba1b515c2776d811e91369993"
+  },
+  "episodes": [
+    {
+      "condition": "libero_spatial_0",
+      "episode_id": "libero_spatial_0__seed0",
+      "seed": 0
+    },
+    {
+      "condition": "libero_spatial_0",
+      "episode_id": "libero_spatial_0__seed1",
+      "seed": 1
+    },
+    {
+      "condition": "libero_spatial_0",
+      "episode_id": "libero_spatial_0__seed2",
+      "seed": 2
+    },
+    {
+      "condition": "libero_spatial_0",
+      "episode_id": "libero_spatial_0__seed3",
+      "seed": 3
+    }
+  ],
+  "policy": {
+    "checkpoint_id": "pi05.json",
+    "checkpoint_sha256": "dd8017a4eb5fb6c0096a8fc842077e480fbd5421679060f882689102d720b336",
+    "name": "libero/pi05"
+  },
+  "provenance": {
+    "command": "build_fixtures.py",
+    "created_at": "2026-01-01T00:00:00Z",
+    "git_commit": "fixture",
+    "tool_version": "fixture"
+  },
+  "run_id": "seeded_regression__candidate",
+  "schema_version": "0.1",
+  "simulator": {
+    "name": "hf-libero",
+    "version": "0.1.6"
+  },
+  "synthetic": true,
+  "task": "libero",
+  "variant": "candidate"
+}

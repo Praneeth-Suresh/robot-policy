@@ -1,0 +1,28 @@
+{
+  "max_incompatible_pairs": 0,
+  "max_missing_pairs": 0,
+  "min_completed_pairs": 2,
+  "name": "synthetic_contract_gate",
+  "rules": [
+    {
+      "compare": "candidate_minus_baseline",
+      "id": "success",
+      "metric": "native_success_rate",
+      "required": true,
+      "threshold": -0.1,
+      "units": "fraction"
+    },
+    {
+      "aggregate": "rate",
+      "direction": "max",
+      "id": "requirement",
+      "metric": "episode_metric",
+      "min_coverage": 1.0,
+      "name": "fixture_violation",
+      "required": true,
+      "threshold": 0.0,
+      "units": "fraction"
+    }
+  ],
+  "schema_version": "0.1"
+}

@@ -7,6 +7,12 @@
 
 # Policy Trace Lab
 
+GPU cluster execution: [configure Slurm submission](docs/lab/slurm.md) for
+`gsp lab run` and `gsp run`, with local or SSH submission and a dry-run preview.
+
+Optional integrations: [LIBERO VLAs](packs/libero/README.md) and
+[Push-T ITPS PR / DynaGuide steering](packs/libero/STEERING.md).
+
 **Validate robot data. Compare policies. Replay regressions.**
 
 Policy Trace Lab is an open-source workbench that checks demonstration data, compares two robot policies under identical simulation conditions against a release rule you declare in advance, and opens the first regression at the timestep that caused it. It works on Push-T today. A new simulator is added by installing a task pack, with no change to its core. Robomimic is the first pack added that way.
@@ -294,6 +300,8 @@ doctor.json: out/doctor-corrupt/doctor.json
 | `--comparison` | required | none | Comparison config (JSON) |
 | `--variant` | required | none | `baseline` or `candidate` |
 | `--out` | optional | `out/runs/<comparison name>/<variant>` | Run directory; must be empty or absent |
+| `--slurm-profile` | optional | none | Queue on the local or SSH Slurm host specified by this JSON profile; see [Slurm setup](docs/lab/slurm.md) |
+| `--slurm-dry-run` | optional | false | Preview submission without connecting; requires a Slurm profile |
 
 - **Example** (needs the assets above; about 20 s per `pusht/naive` trial on a CPU):
 

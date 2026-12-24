@@ -77,6 +77,17 @@ benchmark scripts retain ownership of simulator-specific details.
 
 ## Decision Record
 
+- 2026-12-22: LIBERO VLA adapters ship in the optional `packs/libero` task pack,
+  with upstream model-specific backends and externally frozen checkpoint manifests.
+  Push-T steering uses the custom trial interface; ITPS PR and DynaGuide are
+  explicit methods, with hashed external interaction/dynamics artifacts. The
+  reusable guidance objective lives in core and sampler hooks default to disabled.
+
+- 2026-12-22: Slurm submission belongs at the root CLI boundary in
+  `guided_streaming_policy/slurm.py`. Profiles configure local or SSH submission;
+  worker commands retain the ordinary task, trace and pin contracts. Cluster
+  provisioning, asset synchronization and authentication remain external.
+
 - 2026-10-31: Use `gsp` as the documented experiment surface, because it
   centralizes environment checks and keeps benchmark commands discoverable.
 - 2026-10-31: Keep Push-T and robomimic artifacts outside version control,

@@ -1,0 +1,18 @@
+{
+  "host": "gpu-cluster",
+  "workdir": "/shared/USER/robot-policy",
+  "python": "/shared/USER/robot-policy/.venv-vla/bin/python",
+  "partition": "gpu",
+  "account": "YOUR_PROJECT",
+  "gres": "gpu:1",
+  "time": "02:00:00",
+  "memory": "32G",
+  "cpus_per_task": 4,
+  "output": "slurm-%j.out",
+  "error": "slurm-%j.err",
+  "require_gpu": true,
+  "environment": {
+    "MUJOCO_GL": "egl",
+    "HF_HOME": "/shared/USER/huggingface"
+  }
+}

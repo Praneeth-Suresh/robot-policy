@@ -1,0 +1,53 @@
+{
+  "schema_version": "0.1",
+  "name": "pusht_dynaguide",
+  "task": "pusht",
+  "simulator_version": "7.2.0",
+  "matrix": {
+    "conditions": [
+      "static"
+    ],
+    "seeds": [
+      0,
+      1,
+      2
+    ]
+  },
+  "variants": {
+    "baseline": {
+      "policy": "guided_streaming_policy.lab.tasks.pusht.steering:run_trial",
+      "overrides": {
+        "max_steps": 300,
+        "denoising_steps": 20,
+        "device": "cuda",
+        "n_samples": 1,
+        "dynamics": "/shared/USER/dynamics.pt",
+        "dynamics_sha256": "REPLACE_WITH_FILE_SHA256",
+        "examples": "/shared/USER/examples.npz",
+        "examples_sha256": "REPLACE_WITH_FILE_SHA256",
+        "guidance_scale": 1.0,
+        "temperature": 20.0,
+        "method": "base"
+      }
+    },
+    "candidate": {
+      "policy": "guided_streaming_policy.lab.tasks.pusht.steering:run_trial",
+      "overrides": {
+        "max_steps": 300,
+        "denoising_steps": 20,
+        "device": "cuda",
+        "n_samples": 1,
+        "dynamics": "/shared/USER/dynamics.pt",
+        "dynamics_sha256": "REPLACE_WITH_FILE_SHA256",
+        "examples": "/shared/USER/examples.npz",
+        "examples_sha256": "REPLACE_WITH_FILE_SHA256",
+        "guidance_scale": 1.0,
+        "temperature": 20.0,
+        "method": "dynaguide"
+      }
+    }
+  },
+  "intended_differences": [
+    "overrides.method"
+  ]
+}

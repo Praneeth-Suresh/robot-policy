@@ -1,0 +1,48 @@
+{
+  "comparison": {
+    "name": "missing_pairs",
+    "sha256": "2d598a520c955be500f0b67648e45384b32ecd3f3cea1837ae796dbc8f4c2ca4"
+  },
+  "episodes": [
+    {
+      "condition": "libero_spatial_0",
+      "episode_id": "libero_spatial_0__seed0",
+      "seed": 0
+    },
+    {
+      "condition": "libero_spatial_0",
+      "episode_id": "libero_spatial_0__seed1",
+      "seed": 1
+    },
+    {
+      "condition": "libero_spatial_0",
+      "episode_id": "libero_spatial_0__seed2",
+      "seed": 2
+    },
+    {
+      "condition": "libero_spatial_0",
+      "episode_id": "libero_spatial_0__seed3",
+      "seed": 3
+    }
+  ],
+  "policy": {
+    "checkpoint_id": "pi0.json",
+    "checkpoint_sha256": "1edd9df65433566e2cd040584f3b68c1532577c93ee234b4e9deb2cf79c608fa",
+    "name": "libero/pi0"
+  },
+  "provenance": {
+    "command": "build_fixtures.py",
+    "created_at": "2026-01-01T00:00:00Z",
+    "git_commit": "fixture",
+    "tool_version": "fixture"
+  },
+  "run_id": "missing_pairs__baseline",
+  "schema_version": "0.1",
+  "simulator": {
+    "name": "hf-libero",
+    "version": "0.1.6"
+  },
+  "synthetic": true,
+  "task": "libero",
+  "variant": "baseline"
+}
