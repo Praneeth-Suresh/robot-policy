@@ -73,8 +73,7 @@ class RunHookTests(unittest.TestCase):
         def fail_render():
             if original.count:
                 raise RuntimeError("render failed")
-            import numpy
-            return numpy.zeros((4, 4, 3), dtype=numpy.uint8)
+            return "image"  # the recorder is a mock, so the frame's type does not matter
         original.render = fail_render
         module = fake_module("inference.inference_si", SI_SOURCE, original)
         request = {"policy": "robomimic/si", "settings": {"sigma_infer": 0.0},
